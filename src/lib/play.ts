@@ -48,14 +48,15 @@ export function errorMessage(error: unknown, fallback: string) {
 }
 
 /**
- * Start watching. Inside a party, Play switches what the party is watching; outside one, it opens a
- * room just for you (which a friend can still join).
+ * Start watching. Inside a party, Play switches what the party is watching, asking first if someone
+ * is mid-watch; outside one, it opens a room just for you (which a friend can still join).
  */
 export function usePlay() {
   const { token } = useAuthed();
   const party = useParty();
   const navigate = useNavigate();
   const create = useMutation(api.rooms.create);
+  const requestSwitch = useMutation(api.rooms.requestSwitch);
   const playNow = useMutation(api.rooms.playNow);
 
   return useCallback(
@@ -63,7 +64,10 @@ export function usePlay() {
       const startAt = options.startAt && options.startAt > 5 ? options.startAt : 0;
       try {
         if (party) {
-          await playNow({ token, roomId: party._id, media, startAt, sourceIndex: options.sourceIndex });
+          // A specific source is a deliberate choice: just do it.
+          if (options.sourceIndex !== undefined)
+            await playNow({ token, roomId: party._id, media, startAt, sourceIndex: options.sourceIndex });
+          else await requestSwitch({ token, roomId: party._id, media, startAt });
           navigate(`/watch/${party._id}`);
         } else {
           const roomId = await create({ token, media, startAt, sourceIndex: options.sourceIndex });
@@ -73,7 +77,7 @@ export function usePlay() {
         toast.error(errorMessage(error, "Couldn't start playback. Try again."));
       }
     },
-    [token, party, create, playNow, navigate],
+    [token, party, create, requestSwitch, playNow, navigate],
   );
 }
 
@@ -95,22 +99,21 @@ export function useStartParty() {
   );
 }
 
-/** Add to the party's Up next. Resolves to false if it was already there. */
-export function useQueueAdd() {
+/** "Watch after this" in the party you're in: the one thing lined up after the current title. */
+export function useWatchAfter() {
   const { token } = useAuthed();
   const party = useParty();
-  const add = useMutation(api.rooms.queueAdd);
+  const setNext = useMutation(api.rooms.setNext);
   return useCallback(
     async (media: Media, roomId?: Id<"rooms">) => {
       const target = roomId ?? party?._id;
-      if (!target) return false;
+      if (!target) return;
       try {
-        return await add({ token, roomId: target, media });
+        await setNext({ token, roomId: target, media });
       } catch (error) {
-        toast.error(errorMessage(error, "Couldn't add that to Up next"));
-        return false;
+        toast.error(errorMessage(error, "Couldn't line that up"));
       }
     },
-    [token, party, add],
+    [token, party, setNext],
   );
 }

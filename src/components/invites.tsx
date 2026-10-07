@@ -13,7 +13,7 @@ import { Art } from "./artwork";
 
 /**
  * Invites come from somewhere else, so they are one of the few things that earn a toast. It stays
- * until answered, and a quiet chime plays if sounds are on.
+ * until answered or expired (10 minutes), and a quiet chime plays if sounds are on.
  */
 export function InviteListener() {
   const { token } = useAuthed();
@@ -88,7 +88,8 @@ export function InviteListener() {
             </div>
           </div>
         ),
-        { id: invite._id, duration: Infinity },
+        // Stays until answered, or until the invite expires (it can't be accepted after that).
+        { id: invite._id, duration: Math.max(1000, invite.expiresAt - Date.now()) },
       );
     }
   }, [invites, navigate, respond, token]);

@@ -138,7 +138,7 @@ export function useRoomSync({
   }, [video, enabled, expected, apply]);
 
   const send = useCallback(
-    (action: "play" | "pause" | "seek" | "wait" | "resume", playing: boolean, position: number) => {
+    (action: "play" | "pause" | "seek" | "wait" | "resume" | "skip", playing: boolean, position: number) => {
       pendingLocal.current = pb.current.seq + 1;
       void control({ token, roomId, playing, position, action }).catch(() => {
         pendingLocal.current = 0;

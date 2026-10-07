@@ -11,11 +11,14 @@ export function Seekbar({
   time,
   duration,
   buffered,
+  marks = [],
   onSeek,
 }: {
   time: number;
   duration: number;
   buffered: number;
+  /** Skippable parts (intro, recap, credits), drawn lighter on the track. */
+  marks?: { start: number; end: number }[];
   onSeek: (t: number) => void;
 }) {
   const bar = useRef<HTMLDivElement>(null);
@@ -62,6 +65,13 @@ export function Seekbar({
     >
       <div className="relative h-1 w-full overflow-hidden rounded-full bg-white/20 transition-[height] duration-100 group-hover/seek:h-1.5">
         <div className="absolute inset-y-0 left-0 bg-white/30" style={{ width: `${pct(buffered)}%` }} />
+        {marks.map((mk) => (
+          <div
+            key={mk.start}
+            className="absolute inset-y-0 bg-white/25"
+            style={{ left: `${pct(mk.start)}%`, width: `${pct(mk.end) - pct(mk.start)}%` }}
+          />
+        ))}
         <div className="absolute inset-y-0 left-0 bg-accent" style={{ width: `${pct(shown)}%` }} />
       </div>
       <div

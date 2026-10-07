@@ -6,7 +6,7 @@ import { AnimatePresence, motion } from "motion/react";
 import {
   CheckCircleIcon,
   CheckIcon,
-  ListIcon,
+  FilmStripIcon,
   PlayIcon,
   PlusIcon,
   StarIcon,
@@ -16,10 +16,10 @@ import { api } from "../../convex/_generated/api";
 import { useAuthed } from "../lib/session";
 import { art, episodeTitle, getMeta, nextEpisode, useAsync, type Meta, type Video } from "../lib/cinemeta";
 import { episodeLabel, timeLeft } from "../lib/format";
-import { mediaFor, usePlay, useQueueAdd, type Media } from "../lib/play";
+import { mediaFor, usePlay, useWatchAfter, type Media } from "../lib/play";
 import { useParty } from "../lib/party";
-import { useOpenStartParty } from "../components/partybar";
-import { QueueButton } from "../party/Finder";
+import { useOpenStartParty } from "../components/partyEntry";
+import { AfterThisButton } from "../party/Finder";
 import { playAdd } from "../lib/sound";
 import { Art, PosterCard } from "../components/artwork";
 import { Rail } from "../components/rail";
@@ -105,13 +105,15 @@ function TitleView({ meta }: { meta: Meta }) {
   const [starting, setStarting] = useState(false);
   const party = useParty();
   const openStartParty = useOpenStartParty();
-  const queueAdd = useQueueAdd();
-  // What this page has lined up in the party, so its buttons can say so.
-  const [queued, setQueued] = useState<Set<string>>(new Set());
-  const addToQueue = async (media: Media) => {
-    setQueued((q) => new Set(q).add(media.videoId));
+  const watchAfter = useWatchAfter();
+  // What the party has lined up after the current title (shown right away, before the server echoes it).
+  const [optimisticNext, setOptimisticNext] = useState<string | null>(null);
+  const nextId = optimisticNext ?? party?.next?.media.videoId;
+  const lineUp = async (media: Media) => {
+    setOptimisticNext(media.videoId);
     playAdd();
-    await queueAdd(media);
+    await watchAfter(media);
+    setOptimisticNext(null);
   };
 
   useEffect(() => {
@@ -196,7 +198,7 @@ function TitleView({ meta }: { meta: Meta }) {
                 ))}
               </span>
               {partyNames.length
-                ? `You’re in a party with ${partyNames.join(" and ")}. Play switches it for everyone.`
+                ? `You’re in a party with ${partyNames.join(" and ")}. Play puts this on for everyone.`
                 : "You’re in a party. Play puts this on there."}
             </p>
           )}
@@ -215,16 +217,20 @@ function TitleView({ meta }: { meta: Meta }) {
               {playLabel}
             </Button>
             {party ? (
-              <QueueButton
+              <AfterThisButton
                 size="lg"
-                withLabel
-                queued={queued.has(targetMedia.videoId)}
-                onQueue={() => void addToQueue(targetMedia)}
+                lined={nextId === targetMedia.videoId}
+                onLineUp={() => void lineUp(targetMedia)}
               />
             ) : (
-              <Button size="lg" icon={<UsersThreeIcon weight="bold" />} onClick={() => openStartParty(targetMedia, startAt)}>
-                Watch together
-              </Button>
+              <IconButton
+                label="Watch together"
+                size="lg"
+                tone="glass"
+                onClick={() => openStartParty(targetMedia, startAt)}
+              >
+                <UsersThreeIcon />
+              </IconButton>
             )}
             <SaveButton
               saved={isSaved}
@@ -239,8 +245,13 @@ function TitleView({ meta }: { meta: Meta }) {
               }}
             />
             <RateButton item={{ id: meta.id, type: meta.type, name: meta.name, poster: meta.poster }} />
-            <IconButton label="Choose a source" size="lg" tone="glass" onClick={() => setSourcesFor(targetMedia)}>
-              <ListIcon />
+            <IconButton
+              label={target.video ? `Choose a source for ${episodeLabel(target.video.season, target.video.episode)}` : "Choose a source"}
+              size="lg"
+              tone="glass"
+              onClick={() => setSourcesFor(targetMedia)}
+            >
+              <FilmStripIcon />
             </IconButton>
           </div>
           {(meta.cast?.length || meta.director?.length) && (
@@ -258,11 +269,10 @@ function TitleView({ meta }: { meta: Meta }) {
           progress={progress}
           initialSeason={target.video?.season}
           onPlay={(video, row) => play(mediaFor(meta, video), { startAt: row && !row.finished ? row.position : 0 })}
-          onSources={(video) => setSourcesFor(mediaFor(meta, video))}
           inParty={!!party}
-          queued={queued}
+          nextId={nextId ?? undefined}
           watchedElsewhere={watchedElsewhere}
-          onTogether={(video) => (party ? void addToQueue(mediaFor(meta, video)) : openStartParty(mediaFor(meta, video)))}
+          onQueue={(video) => void lineUp(mediaFor(meta, video))}
         />
       )}
 
@@ -314,20 +324,18 @@ function Episodes({
   progress,
   initialSeason,
   onPlay,
-  onSources,
-  onTogether,
+  onQueue,
   inParty,
-  queued,
+  nextId,
   watchedElsewhere,
 }: {
   meta: Meta;
   progress: ProgressItem[] | undefined;
   initialSeason?: number;
   onPlay: (video: Video, row?: ProgressItem) => void;
-  onSources: (video: Video) => void;
-  onTogether: (video: Video) => void;
+  onQueue: (video: Video) => void;
   inParty: boolean;
-  queued: Set<string>;
+  nextId?: string;
   watchedElsewhere: Set<string>;
 }) {
   const seasons = useMemo(() => {
@@ -419,10 +427,9 @@ function Episodes({
             row={byVideo.get(v.id)}
             imdbId={meta.id}
             onPlay={() => onPlay(v, byVideo.get(v.id))}
-            onSources={() => onSources(v)}
-            onTogether={() => onTogether(v)}
+            onQueue={() => onQueue(v)}
             inParty={inParty}
-            queued={queued.has(v.id)}
+            lined={nextId === v.id}
             watchedElsewhere={watchedElsewhere.has(`${v.season}:${v.episode}`)}
           />
         ))}
@@ -436,20 +443,18 @@ function EpisodeRow({
   row,
   imdbId,
   onPlay,
-  onSources,
-  onTogether,
+  onQueue,
   inParty,
-  queued,
+  lined,
   watchedElsewhere,
 }: {
   video: Video;
   row?: ProgressItem;
   imdbId: string;
   onPlay: () => void;
-  onSources: () => void;
-  onTogether: () => void;
+  onQueue: () => void;
   inParty: boolean;
-  queued: boolean;
+  lined: boolean;
   watchedElsewhere: boolean;
 }) {
   const upcoming = video.released ? new Date(video.released).getTime() > Date.now() : false;
@@ -504,18 +509,10 @@ function EpisodeRow({
             {upcoming ? `Airs ${released}` : released}
             {row && !row.finished && ` · ${timeLeft(row.position, row.duration)}`}
           </p>
-          {!upcoming && (
+          {/* Sources and starting a party live on the page's main buttons; a row only lines episodes up. */}
+          {inParty && !upcoming && (
             <div className="-my-1 -mr-1 flex shrink-0 md:opacity-0 md:group-focus-within:opacity-100 md:group-hover:opacity-100">
-              {inParty ? (
-                <QueueButton queued={queued} onQueue={onTogether} />
-              ) : (
-                <IconButton label={`Watch ${episodeLabel(video.season, video.episode)} together`} size="sm" onClick={onTogether}>
-                  <UsersThreeIcon />
-                </IconButton>
-              )}
-              <IconButton label={`Sources for ${episodeLabel(video.season, video.episode)}`} size="sm" onClick={onSources}>
-                <ListIcon />
-              </IconButton>
+              <AfterThisButton lined={lined} onLineUp={onQueue} />
             </div>
           )}
         </div>

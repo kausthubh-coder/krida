@@ -23,6 +23,8 @@
   --color-accent-hover: oklch(0.86 0.12 75);
   --color-on-accent: oklch(0.2 0.03 60);
   --color-success: oklch(0.74 0.14 150);
+  /* Orange, kept clear of the marigold accent so a warning never reads as "selected". */
+  --color-warning: oklch(0.78 0.14 50);
   --color-danger: oklch(0.7 0.17 25);
 
   --font-sans: "Inter Variable", "Inter Fallback", ui-sans-serif, system-ui, sans-serif;

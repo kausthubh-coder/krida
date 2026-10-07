@@ -25,6 +25,10 @@ export const prefsValidator = v.object({
   // Home rows this profile hid, and its own order for them (row keys).
   hiddenRows: v.optional(v.array(v.string())),
   rowOrder: v.optional(v.array(v.string())),
+  // Automatic playback. Unset means on.
+  skipIntro: v.optional(v.boolean()),
+  skipRecap: v.optional(v.boolean()),
+  autoNext: v.optional(v.boolean()),
 });
 
 /** A title as catalogs and the recommender see it: display fields plus the features used to compare. */
@@ -82,6 +86,25 @@ export const queueItemValidator = v.object({
   media: mediaValidator,
   addedBy: v.id("profiles"),
   addedAt: v.number(),
+});
+
+/** Something on the lobby's table: who suggested it, and who's in for it. */
+export const suggestionValidator = v.object({
+  id: v.string(),
+  media: mediaValidator,
+  by: v.id("profiles"),
+  inIds: v.array(v.id("profiles")),
+  createdAt: v.number(),
+});
+
+/** Asking the people watching to switch titles, instead of yanking the picture away from them. */
+export const switchRequestValidator = v.object({
+  id: v.string(),
+  media: mediaValidator,
+  startAt: v.number(),
+  by: v.id("profiles"),
+  createdAt: v.number(),
+  declinedBy: v.optional(v.id("profiles")),
 });
 
 export const introValidator = v.object({ start: v.number(), end: v.number(), source: v.string() });
@@ -338,7 +361,16 @@ export default defineSchema({
     kind: v.optional(v.union(v.literal("solo"), v.literal("party"))),
     // Empty while a party is still picking what to watch.
     media: v.optional(mediaValidator),
+    // Legacy multi-item Up next. Replaced by `next`; kept so older rooms still validate.
     queue: v.optional(v.array(queueItemValidator)),
+    // "Watch after this": the one thing lined up after the current title.
+    next: v.optional(queueItemValidator),
+    suggestions: v.optional(v.array(suggestionValidator)),
+    // Everyone present is in for a suggestion: it starts at `at` (server time) unless someone cancels.
+    starting: v.optional(v.object({ suggestionId: v.string(), at: v.number() })),
+    switchRequest: v.optional(switchRequestValidator),
+    // Autoplay is off after this video, for everyone.
+    stopAfter: v.optional(v.object({ by: v.id("profiles"), videoId: v.string() })),
     requestedBy: v.optional(v.id("profiles")),
     status: v.union(
       v.literal("idle"),
@@ -353,6 +385,8 @@ export default defineSchema({
     source: v.optional(sourceSummaryValidator),
     sourceIndex: v.optional(v.number()),
     jobId: v.optional(v.number()),
+    // Titles that started on their own in a row, with nobody pausing, seeking or chatting in between.
+    autoStreak: v.optional(v.number()),
     playback: v.object({
       playing: v.boolean(),
       position: v.number(),
@@ -376,6 +410,9 @@ export default defineSchema({
     // In the player right now, as opposed to browsing elsewhere in the app.
     watching: v.optional(v.boolean()),
     left: v.boolean(),
+    // Set when the sweep counted them as gone (not when they pressed Leave): their next heartbeat
+    // puts them back.
+    swept: v.optional(v.boolean()),
   })
     .index("by_room", ["roomId"])
     .index("by_room_profile", ["roomId", "profileId"])
@@ -390,6 +427,7 @@ export default defineSchema({
       v.literal("accepted"),
       v.literal("declined"),
       v.literal("cancelled"),
+      v.literal("expired"),
     ),
     createdAt: v.number(),
   })

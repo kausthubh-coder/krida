@@ -28,5 +28,8 @@ export const send = mutation({
     if (!text) return;
     if (text.length > 500) throw new ConvexError({ code: "INVALID", message: "Keep messages under 500 characters" });
     await ctx.db.insert("messages", { roomId, profileId: me._id, kind, body: text, createdAt: Date.now() });
+    // Chatting counts as still watching.
+    const room = await ctx.db.get(roomId);
+    if (room?.autoStreak) await ctx.db.patch(roomId, { autoStreak: 0 });
   },
 });

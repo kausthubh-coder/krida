@@ -237,3 +237,33 @@ export function Kbd({ children }: { children: ReactNode }) {
     </kbd>
   );
 }
+
+/** A switch. Wrap it in a <label> with the setting's name, or pass `label`. */
+export function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label?: string }) {
+  return (
+    <span className="relative inline-flex shrink-0">
+      <input
+        type="checkbox"
+        role="switch"
+        aria-label={label}
+        checked={checked}
+        onChange={(e) => onChange(e.target.checked)}
+        className="peer absolute inset-0 cursor-pointer opacity-0"
+      />
+      <span
+        aria-hidden
+        className={cx(
+          "h-7 w-12 rounded-full transition-colors duration-150 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent",
+          checked ? "bg-accent" : "bg-white/15",
+        )}
+      />
+      <span
+        aria-hidden
+        className={cx(
+          "pointer-events-none absolute top-1 left-1 size-5 rounded-full bg-white shadow-raised transition-transform duration-200 ease-snappy",
+          checked && "translate-x-5",
+        )}
+      />
+    </span>
+  );
+}

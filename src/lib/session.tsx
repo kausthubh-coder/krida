@@ -9,7 +9,17 @@ export type Me = {
   _id: Id<"profiles">;
   name: string;
   hue: number;
-  prefs: { audioLang: string; subLang?: string; sounds: boolean; hiddenRows?: string[]; rowOrder?: string[] };
+  prefs: {
+    audioLang: string;
+    subLang?: string;
+    sounds: boolean;
+    hiddenRows?: string[];
+    rowOrder?: string[];
+    // Automatic playback. Unset means on.
+    skipIntro?: boolean;
+    skipRecap?: boolean;
+    autoNext?: boolean;
+  };
 };
 
 type Session = {

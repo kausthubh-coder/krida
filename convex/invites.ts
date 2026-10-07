@@ -2,7 +2,8 @@ import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { publicProfile, requireProfile } from "./lib/auth";
 
-const INVITE_TTL_MS = 3 * 60 * 60 * 1000;
+/** An invite that goes unanswered this long expires: the inviter can send another. */
+export const INVITE_TTL_MS = 10 * 60 * 1000;
 
 export const send = mutation({
   args: { token: v.string(), roomId: v.id("rooms"), toId: v.id("profiles") },
@@ -41,6 +42,7 @@ export const mine = query({
         _id: i._id,
         roomId: i.roomId,
         createdAt: i.createdAt,
+        expiresAt: i.createdAt + INVITE_TTL_MS,
         media: room.media,
         playing: room.status === "ready" || room.status === "preparing",
         from: publicProfile(from),
@@ -59,9 +61,17 @@ export const forRoom = query({
       .query("invites")
       .withIndex("by_room", (q) => q.eq("roomId", roomId))
       .collect();
+    const now = Date.now();
     return invites
-      .filter((i) => i.status === "pending" || i.status === "declined")
-      .map((i) => ({ _id: i._id, toId: i.toId, status: i.status, createdAt: i.createdAt }));
+      .filter((i) => i.status === "pending" || i.status === "declined" || i.status === "expired")
+      .map((i) => ({
+        _id: i._id,
+        toId: i.toId,
+        // The sweep marks expiry once a minute; don't wait for it.
+        status: i.status === "pending" && now - i.createdAt > INVITE_TTL_MS ? ("expired" as const) : i.status,
+        createdAt: i.createdAt,
+        expiresAt: i.createdAt + INVITE_TTL_MS,
+      }));
   },
 });
 

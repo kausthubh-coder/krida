@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router";
 import { useMutation, useQuery } from "convex/react";
 import { AnimatePresence, motion } from "motion/react";
 import { toast } from "sonner";
-import { InfoIcon, MagnifyingGlassIcon, PlayIcon, PopcornIcon, StarIcon, UsersThreeIcon, XIcon } from "@phosphor-icons/react";
+import { InfoIcon, MagnifyingGlassIcon, PlayIcon, StarIcon, XIcon } from "@phosphor-icons/react";
 import type { FunctionReturnType } from "convex/server";
 import { api } from "../../convex/_generated/api";
 import type { Doc } from "../../convex/_generated/dataModel";
@@ -14,10 +14,7 @@ import { mediaFor, usePlay, type Media } from "../lib/play";
 import { orderRows } from "../lib/homeRows";
 import { Art, PosterCard } from "../components/artwork";
 import { Rail } from "../components/rail";
-import { Avatar, Button, cx, IconButton } from "../components/ui";
-import { useOpenStartParty } from "../components/partybar";
-import { useParty } from "../lib/party";
-import { useNow } from "../party/shared";
+import { Button, cx, IconButton } from "../components/ui";
 import { MakeItYours, StarterSheet } from "../components/taste";
 
 type ProgressRow = Doc<"progress">;
@@ -32,9 +29,7 @@ export function Home() {
   const [rating, setRating] = useState(false);
   const continueRows = useQuery(api.progress.continueWatching, { token });
   const myList = useQuery(api.library.list, { token });
-  const live = useQuery(api.rooms.live, { token });
   const warmup = useMutation(api.catalogs.warmup);
-  const party = useParty();
 
   // A fresh deployment has no catalogs cached yet: ask for them once.
   const asked = useRef(false);
@@ -44,12 +39,6 @@ export function Home() {
       void warmup({ token });
     }
   }, [home?.empty, warmup, token]);
-
-  // Presence is a heartbeat, so "here" is judged on this clock rather than by the server.
-  const now = useNow(10_000);
-  const liveRooms = (live ?? [])
-    .map((r) => ({ ...r, members: r.members.filter((m) => now - m.lastSeenAt < 30_000) }))
-    .filter((r) => r.members.length > 0);
 
   const slides = useMemo(() => buildSlides(continueRows, home), [continueRows, home]);
 
@@ -123,14 +112,7 @@ export function Home() {
     <main className="flex flex-col gap-10 pb-16">
       {slides === undefined ? <HeroSkeleton /> : slides.length ? <Hero slides={slides} /> : <WelcomeHero />}
 
-      {liveRooms.length > 0 && (
-        <section className="flex flex-col gap-3 px-4 md:px-12">
-          {liveRooms.map((room) => (
-            <LiveCard key={room._id} room={room} />
-          ))}
-        </section>
-      )}
-      {home?.coldStart && !dismissed ? (
+      {home?.coldStart && !dismissed && (
         <MakeItYours
           onRate={() => setRating(true)}
           onDismiss={() => {
@@ -138,8 +120,6 @@ export function Home() {
             setDismissed(true);
           }}
         />
-      ) : (
-        party === null && liveRooms.length === 0 && home && <PartyPromo />
       )}
       <StarterSheet open={rating} onClose={() => setRating(false)} />
 
@@ -599,84 +579,3 @@ function ContinueCard({ row }: { row: ProgressRow }) {
   );
 }
 
-function LiveCard({
-  room,
-}: {
-  room: {
-    _id: string;
-    kind: "solo" | "party";
-    media?: Media;
-    members: { _id: string; name: string; hue: number }[];
-    playing: boolean;
-  };
-}) {
-  const navigate = useNavigate();
-  const names = room.members.map((m) => m.name).join(" and ");
-  const plural = room.members.length > 1;
-  const media = room.media;
-  const what = !media
-    ? "Picking something to watch"
-    : media.episodeTitle
-      ? `${media.name} · ${episodeLabel(media.season, media.episode)}`
-      : media.name;
-  return (
-    <div className="flex items-center gap-4 rounded-card bg-surface p-3 shadow-raised">
-      {media ? (
-        <Art
-          src={media.background ?? art.background(media.imdbId)}
-          alt=""
-          fallbackTitle={media.name}
-          className="aspect-video w-28 shrink-0 rounded-[8px] img-outline"
-        />
-      ) : (
-        <span className="grid aspect-video w-28 shrink-0 place-items-center rounded-[8px] bg-white/6 text-[28px] text-accent">
-          <PopcornIcon weight="fill" />
-        </span>
-      )}
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-2">
-          <span className="relative flex size-2">
-            <span className="absolute inset-0 animate-ping rounded-full bg-success/60 motion-reduce:animate-none" />
-            <span className="relative size-2 rounded-full bg-success" />
-          </span>
-          <p className="truncate text-body font-medium">
-            {names} {plural ? "are" : "is"} {room.kind === "party" ? "in a party" : "watching"}
-          </p>
-        </div>
-        <p className="truncate text-body text-fg-muted" title={what}>
-          {what}
-        </p>
-      </div>
-      <div className="hidden -space-x-2 sm:flex">
-        {room.members.map((m) => (
-          <Avatar key={m._id} name={m.name} hue={m.hue} size={28} ring />
-        ))}
-      </div>
-      <Button variant="primary" icon={<UsersThreeIcon weight="bold" />} onClick={() => navigate(`/watch/${room._id}`)}>
-        Join
-      </Button>
-    </div>
-  );
-}
-
-/** How you start watching together when nobody has yet. */
-function PartyPromo() {
-  const openStartParty = useOpenStartParty();
-  return (
-    <section className="px-4 md:px-12">
-      <div className="flex flex-wrap items-center gap-4 rounded-card bg-surface p-4 shadow-raised">
-        <span className="grid size-12 shrink-0 place-items-center rounded-full bg-accent/15 text-[24px] text-accent">
-          <PopcornIcon weight="fill" />
-        </span>
-        {/* Wide enough to read as a sentence; on phones the button wraps underneath. */}
-        <div className="min-w-[200px] flex-1">
-          <p className="text-body font-medium">Watch party</p>
-          <p className="text-body text-fg-muted">Pick together, switch titles whenever you like, and line up what’s next.</p>
-        </div>
-        <Button variant="primary" icon={<UsersThreeIcon weight="bold" />} onClick={() => openStartParty()}>
-          Start a party
-        </Button>
-      </div>
-    </section>
-  );
-}

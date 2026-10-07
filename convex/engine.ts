@@ -4,32 +4,38 @@ import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { createStream, fetchSegments, resolveToTorbox, SourceError, type RawSource } from "./lib/providers";
 import { parseSource } from "./lib/parse";
+import { contextFor, rankSources, type RankContext } from "./lib/rank";
 import { loadSources } from "./sources";
 import { introValidator, mediaValidator, sourceSummaryValidator } from "./schema";
 
 type Media = NonNullable<Doc<"rooms">["media"]>;
 
 const AUTO_TRIES = 4;
-const COMFORTABLE_SIZE = 40e9;
-const MAX_COMFORTABLE_MBPS = 40;
 /** A prepared stream stays good to start from for this long (expired TorBox sessions are refreshed). */
 const WARM_TTL_MS = 3 * 60 * 60 * 1000;
 
-/** The addon list is already sorted by the user's own preferences. Keep that order, but try cached,
- * reasonably sized files first so "Play" starts quickly. */
-function autoCandidates(items: RawSource[]) {
-  const ranked = items.slice(0, 40).map((item, index) => {
-    const info = parseSource(item.name, item.description, item.filename, item.size);
-    // Very high bitrate files make TorBox's conversion fall behind real time; a 20–30 Mbps 4K
-    // WEB-DL looks the same after conversion and streams smoothly.
-    const heavy = info.bitrate ? info.bitrate > MAX_COMFORTABLE_MBPS : (info.size ?? 0) > COMFORTABLE_SIZE;
-    const penalty = (info.cached ? 0 : 4) + (heavy ? 2 : 0);
-    return { index, penalty };
-  });
-  return ranked
-    .sort((a, b) => a.penalty - b.penalty || a.index - b.index)
+/** The same ranking the source sheet shows: Krida's pick first, then the next best distinct files. Files that
+ * look like another episode are only tried when nothing else is left. */
+function autoCandidates(items: RawSource[], ctx: RankContext) {
+  const { best, pick } = rankSources(items, ctx);
+  const order = [pick, ...best.filter((o) => o !== pick && !o.mismatch), ...best.filter((o) => o.mismatch)];
+  return order
+    .filter((o) => !!o)
     .slice(0, AUTO_TRIES)
-    .map((r) => r.index);
+    .map((o) => o.index);
+}
+
+/** Ranking context for a room: the episode, plus the language settings of whoever asked for it. */
+async function rankContext(ctx: ActionCtx, media: Media, profileId?: Id<"profiles">): Promise<RankContext> {
+  const prefs = profileId ? await ctx.runQuery(internal.profiles.prefsOf, { profileId }) : null;
+  return {
+    ...contextFor(media.type, media.videoId),
+    name: media.name,
+    ...(media.season !== undefined ? { season: media.season } : {}),
+    ...(media.episode !== undefined ? { episode: media.episode } : {}),
+    audioLang: prefs?.audioLang,
+    subLang: prefs?.subLang,
+  };
 }
 
 class Superseded extends Error {}
@@ -50,12 +56,14 @@ async function buildStream(
   media: Media,
   index: number | undefined,
   step: (text: string) => Promise<void> = async () => {},
+  profileId?: Id<"profiles">,
 ): Promise<Id<"streams">> {
   await step("Finding sources…");
   const items = await loadSources(ctx, media.type, media.videoId);
   const segmentsLookup = segmentsFor(media);
   if (items.length === 0) throw new SourceError("No sources found for this title yet.");
-  const candidates = index !== undefined ? [index] : autoCandidates(items);
+  const candidates =
+    index !== undefined ? [index] : autoCandidates(items, await rankContext(ctx, media, profileId));
 
   let lastError: unknown;
   for (const i of candidates) {
@@ -118,7 +126,7 @@ export const prepare = internalAction({
     try {
       // Something already prepared ahead of time (queued, or the next episode) starts at once.
       const warm = index === undefined ? await ctx.runQuery(internal.engine.findWarm, { videoId: media.videoId }) : null;
-      const streamId = warm?._id ?? (await buildStream(ctx, media, index, step));
+      const streamId = warm?._id ?? (await buildStream(ctx, media, index, step, room.requestedBy));
       const stream = warm ?? (await ctx.runQuery(internal.engine.getStream, { streamId }))!;
       if (warm) {
         console.log(`prepared ${media.videoId} from a warm stream`);

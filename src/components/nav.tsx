@@ -11,9 +11,8 @@ import {
   UserSwitchIcon,
 } from "@phosphor-icons/react";
 import { useSession } from "../lib/session";
-import { useParty } from "../lib/party";
 import { canGoBack } from "../party/shared";
-import { usePartyEntry } from "./partybar";
+import { PartyNavButton, usePartyEntry } from "./partyEntry";
 import { Avatar, cx, IconButton } from "./ui";
 
 export function Wordmark({ className }: { className?: string }) {
@@ -78,11 +77,11 @@ export function TopNav() {
               </NavLink>
             </li>
           ))}
-          <li>
-            <PartyLink />
-          </li>
         </ul>
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex min-w-0 items-center gap-3">
+          <span className="hidden min-w-0 md:flex">
+            <PartyNavButton />
+          </span>
           <ProfileMenu />
         </div>
       </nav>
@@ -100,20 +99,6 @@ function BackButton() {
     <IconButton label="Back" className="-ml-2" onClick={() => (canGoBack() ? navigate(-1) : navigate("/"))}>
       <ArrowLeftIcon />
     </IconButton>
-  );
-}
-
-function PartyLink() {
-  const party = useParty();
-  const enter = usePartyEntry();
-  return (
-    <button
-      onClick={enter}
-      className="relative flex h-9 items-center gap-2 rounded-full px-3 text-body font-medium text-fg-muted hover:text-fg"
-    >
-      {party && <span aria-hidden className="size-1.5 rounded-full bg-success" />}
-      {party ? "Your party" : "Watch party"}
-    </button>
   );
 }
 
@@ -212,8 +197,8 @@ function MenuItem({ icon, children, onClick }: { icon: React.ReactNode; children
 
 export function BottomNav() {
   const { me } = useSession();
-  const party = useParty();
-  const enter = usePartyEntry();
+  const { entry, go } = usePartyEntry();
+  const live = entry.kind !== "none";
   const tab = "flex h-14 flex-col items-center justify-center gap-1 text-caption font-medium";
   return (
     <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-page/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden">
@@ -224,12 +209,12 @@ export function BottomNav() {
           </li>
         ))}
         <li>
-          <button onClick={enter} className={cx(tab, "w-full", party ? "text-fg" : "text-fg-faint")}>
+          <button onClick={go} className={cx(tab, "w-full", live ? "text-fg" : "text-fg-faint")}>
             <span className="relative">
-              <PopcornIcon size={22} weight={party ? "fill" : "regular"} />
-              {party && <span className="absolute -top-0.5 -right-1 size-2 rounded-full bg-success ring-2 ring-page" />}
+              <PopcornIcon size={22} weight={live ? "fill" : "regular"} />
+              {live && <span className="absolute -top-0.5 -right-1 size-2 rounded-full bg-success ring-2 ring-page" />}
             </span>
-            Party
+            {entry.kind === "theirs" ? "Join" : "Party"}
           </button>
         </li>
         <li>

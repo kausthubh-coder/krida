@@ -130,6 +130,11 @@ export const validate = internalQuery({
   },
 });
 
+export const prefsOf = internalQuery({
+  args: { profileId: v.id("profiles") },
+  handler: async (ctx, { profileId }) => (await ctx.db.get(profileId))?.prefs ?? null,
+});
+
 export const seed = internalMutation({
   args: {
     profiles: v.array(v.object({ name: v.string(), hue: v.number(), password: v.string() })),

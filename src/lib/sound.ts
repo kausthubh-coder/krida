@@ -94,7 +94,7 @@ export const playReady = () =>
     tone(ac, t, { type: "triangle", frequency: 1760, at: 0.05, gain: 0.01, decay: 0.12 });
   });
 
-/** Something added (Up next, link copied): a pitched click. */
+/** Something added (a suggestion, a title lined up, link copied): a pitched click. */
 export const playAdd = () =>
   play((ac, t) => {
     tone(ac, t, { frequency: 1046.5, gain: 0.05, decay: 0.09 });

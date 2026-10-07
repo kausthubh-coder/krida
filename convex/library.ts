@@ -16,6 +16,34 @@ export const list = query({
   },
 });
 
+/** Titles on my list that someone else saved too: the easy picks when choosing together. */
+export const shared = query({
+  args: { token: v.string() },
+  handler: async (ctx, { token }) => {
+    const me = await requireProfile(ctx, token);
+    const others = (await ctx.db.query("profiles").collect()).filter((p) => p._id !== me._id);
+    const mine = await ctx.db
+      .query("library")
+      .withIndex("by_profile", (q) => q.eq("profileId", me._id))
+      .order("desc")
+      .collect();
+    const out = [];
+    for (const row of mine) {
+      for (const other of others) {
+        const theirs = await ctx.db
+          .query("library")
+          .withIndex("by_profile_imdb", (q) => q.eq("profileId", other._id).eq("imdbId", row.imdbId))
+          .first();
+        if (theirs) {
+          out.push(row);
+          break;
+        }
+      }
+    }
+    return out;
+  },
+});
+
 export const has = query({
   args: { token: v.string(), imdbId: v.string() },
   handler: async (ctx, { token, imdbId }) => {

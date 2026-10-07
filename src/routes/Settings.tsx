@@ -6,7 +6,7 @@ import { api } from "../../convex/_generated/api";
 import { useAuthed, useSession } from "../lib/session";
 import { LANGUAGE_CHOICES } from "../lib/format";
 import { errorMessage } from "../lib/play";
-import { Avatar, Button, cx, IconButton, Spinner } from "../components/ui";
+import { Avatar, Button, cx, IconButton, Spinner, Toggle } from "../components/ui";
 import { allRowsInOrder } from "../lib/homeRows";
 import { simklRedirectUri } from "./ConnectSimkl";
 import { StarterSheet } from "../components/taste";
@@ -20,6 +20,12 @@ const HUES: { hue: number; name: string }[] = [
   { hue: 300, name: "Violet" },
   { hue: 340, name: "Pink" },
 ];
+
+const AUTO_SETTINGS = [
+  { key: "skipIntro", label: "Skip intros", hint: "Jumps past opening titles, with a moment to undo." },
+  { key: "skipRecap", label: "Skip recaps", hint: "Jumps past “Previously on…”." },
+  { key: "autoNext", label: "Play next episode", hint: "Starts the next one 10 seconds into the credits." },
+] as const;
 
 export function Settings() {
   const { token, me } = useAuthed();
@@ -86,6 +92,18 @@ export function Settings() {
             options={[{ value: "", label: "Off" }, ...LANGUAGE_CHOICES.map((l) => ({ value: l.code, label: l.name }))]}
           />
         </Field>
+        {AUTO_SETTINGS.map(({ key, label, hint }) => (
+          <label key={key} className="flex min-h-12 cursor-pointer items-center justify-between gap-4">
+            <span>
+              <span className="block text-body font-medium">{label}</span>
+              <span className="block text-body text-fg-muted">{hint}</span>
+            </span>
+            <Toggle
+              checked={me.prefs[key] !== false}
+              onChange={(on) => void update({ token, prefs: { ...me.prefs, [key]: on } })}
+            />
+          </label>
+        ))}
         <label className="flex min-h-12 cursor-pointer items-center justify-between gap-4">
           <span>
             <span className="block text-body font-medium">Sounds</span>
@@ -522,33 +540,5 @@ function Select({
         </option>
       ))}
     </select>
-  );
-}
-
-function Toggle({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
-  return (
-    <span className="relative inline-flex shrink-0">
-      <input
-        type="checkbox"
-        role="switch"
-        checked={checked}
-        onChange={(e) => onChange(e.target.checked)}
-        className="peer absolute inset-0 cursor-pointer opacity-0"
-      />
-      <span
-        aria-hidden
-        className={cx(
-          "h-7 w-12 rounded-full transition-colors duration-150 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent",
-          checked ? "bg-accent" : "bg-white/15",
-        )}
-      />
-      <span
-        aria-hidden
-        className={cx(
-          "pointer-events-none absolute top-1 left-1 size-5 rounded-full bg-white shadow-raised transition-transform duration-200 ease-snappy",
-          checked && "translate-x-5",
-        )}
-      />
-    </span>
   );
 }
