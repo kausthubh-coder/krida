@@ -15,6 +15,7 @@ import {
 } from "./lib/tmdb";
 import { trackedFor } from "./simkl";
 import { ratingsValidator } from "./schema";
+import { parseTags, tagsTitle, type Tags } from "./lib/tags";
 
 /**
  * What TMDB and MDBList know about a title, cached by IMDb id: its TMDB id, every rating, and the
@@ -315,6 +316,8 @@ async function kitsuCatalog(path: string): Promise<SearchResult[]> {
 }
 
 const simplify = (x: string) => x.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+/** "Scary Movie" for "scary movie": a title that a tag query also names. */
+const sameName = (name: string, query: string) => simplify(name).replace(/^the /, "") === simplify(query).replace(/^the /, "");
 
 /** Anime by Kitsu id (each season its own entry, like the anime rows on Home), when the name really matches. */
 async function kitsuSearch(query: string): Promise<SearchResult[]> {
@@ -323,55 +326,11 @@ async function kitsuSearch(query: string): Promise<SearchResult[]> {
   return found.filter((r) => simplify(r.name).includes(q)).slice(0, 18);
 }
 
-/** Genres people search for, in Krida's names. */
-const GENRE_WORDS: Record<string, string> = {
-  action: "Action",
-  adventure: "Adventure",
-  animation: "Animation",
-  animated: "Animation",
-  cartoons: "Animation",
-  anime: "Anime",
-  comedy: "Comedy",
-  comedies: "Comedy",
-  funny: "Comedy",
-  crime: "Crime",
-  documentary: "Documentary",
-  documentaries: "Documentary",
-  docs: "Documentary",
-  drama: "Drama",
-  dramas: "Drama",
-  family: "Family",
-  kids: "Family",
-  fantasy: "Fantasy",
-  horror: "Horror",
-  scary: "Horror",
-  mystery: "Mystery",
-  romance: "Romance",
-  romantic: "Romance",
-  "rom com": "Romance",
-  "sci fi": "Sci-Fi",
-  scifi: "Sci-Fi",
-  "science fiction": "Sci-Fi",
-  thriller: "Thriller",
-  thrillers: "Thriller",
-  war: "War",
-  western: "Western",
-  westerns: "Western",
-};
-
-/** "horror movies", "best sci-fi shows", "anime": a genre and maybe a type. */
-export function parseGenreQuery(query: string): { genre: string; type?: Kind } | null {
-  const m = /^(?:(?:best|top|good|popular|new)\s+)?(.+?)(?:\s+(movies?|films?|shows?|series|tv))?$/.exec(simplify(query));
-  const genre = m && GENRE_WORDS[m[1]];
-  if (!m || !genre) return null;
-  const type = m[2] ? (/^(movie|film)/.test(m[2]) ? ("movie" as const) : ("series" as const)) : undefined;
-  return { genre, type };
-}
-
 const TMDB_GENRE: Record<string, { movie?: number; tv?: number }> = {
   Action: { movie: 28, tv: 10759 },
   Adventure: { movie: 12, tv: 10759 },
   Animation: { movie: 16, tv: 16 },
+  Anime: { movie: 16, tv: 16 },
   Comedy: { movie: 35, tv: 35 },
   Crime: { movie: 80, tv: 80 },
   Documentary: { movie: 99, tv: 99 },
@@ -387,41 +346,63 @@ const TMDB_GENRE: Record<string, { movie?: number; tv?: number }> = {
   Western: { movie: 37, tv: 37 },
 };
 
-/** Popular, well-rated titles in a genre (TMDB discover), movies and shows alternating. Anime come from Kitsu. */
-async function discoverGenre(ctx: ActionCtx, genre: string, type?: Kind): Promise<SearchResult[]> {
-  if (genre === "Anime") {
+/** Fewest votes a title needs: [English, any other language]. Regional cinema gets far fewer TMDB votes. */
+const VOTE_FLOOR = {
+  movie: { popular: [300, 10], best: [1500, 40], new: [30, 3] },
+  tv: { popular: [100, 5], best: [400, 20], new: [15, 2] },
+} as const;
+
+/**
+ * Popular, well-rated titles for a set of tags (TMDB discover), movies and shows alternating. Anime on
+ * its own comes from Kitsu, a season per entry; with other tags it is Japanese animation on TMDB.
+ */
+async function discover(ctx: ActionCtx, tags: Tags): Promise<SearchResult[]> {
+  const animeOnly = tags.genres.length === 1 && tags.genres[0] === "Anime" && !tags.language && !tags.years && !tags.sort;
+  if (animeOnly) {
     const [popular, rated] = await Promise.all([kitsuCatalog("kitsu-anime-popular"), kitsuCatalog("kitsu-anime-rating")]);
     const seen = new Set<string>();
     return [...popular, ...rated]
       .filter((r) => {
-        if (seen.has(r.id)) return false;
+        if (seen.has(r.id) || (tags.type && r.type !== tags.type)) return false;
         seen.add(r.id);
         return true;
       })
       .slice(0, 40);
   }
-  const ids = TMDB_GENRE[genre];
-  if (!ids) return [];
-  const kinds = (["movie", "tv"] as const).filter((t) => ids[t] && (!type || kindOf(t) === type));
+  const language = tags.language ?? (tags.genres.includes("Anime") ? "ja" : undefined);
+  const regional = !!language && language !== "en";
+  const sort = tags.sort ?? "popular";
+  const today = new Date().toISOString().slice(0, 10);
+  const recent = new Date(Date.now() - 540 * DAY).toISOString().slice(0, 10);
+  // A genre TMDB has no TV id for (horror, thriller, romance) means movies only.
+  const kinds = (["movie", "tv"] as const).filter(
+    (t) => tags.genres.every((g) => TMDB_GENRE[g]?.[t]) && (!tags.type || kindOf(t) === tags.type),
+  );
   const lists = await Promise.all(
     kinds.map(async (t) => {
-      const pages = await Promise.all(
+      const date = t === "movie" ? "primary_release_date" : "first_air_date";
+      const pages = await Promise.allSettled(
         [1, 2].map((page) =>
           tmdb<{ results: TmdbItem[] }>(`/discover/${t}`, {
-            with_genres: ids[t],
-            sort_by: "popularity.desc",
-            "vote_count.gte": t === "movie" ? 400 : 150,
-            "vote_average.gte": 6.3,
+            with_genres: [...new Set(tags.genres.map((g) => TMDB_GENRE[g][t]))].join(",") || undefined,
+            with_original_language: language,
+            sort_by: sort === "best" ? "vote_average.desc" : "popularity.desc",
+            "vote_count.gte": VOTE_FLOOR[t][sort][regional ? 1 : 0],
+            "vote_average.gte": sort === "best" ? 7 : sort === "new" ? undefined : 6,
+            [`${date}.gte`]: tags.years ? `${tags.years.from}-01-01` : sort === "new" ? recent : undefined,
+            [`${date}.lte`]: tags.years ? `${tags.years.to}-12-31` : sort === "new" ? today : undefined,
             include_adult: "false",
             page,
-          }).catch(() => ({ results: [] as TmdbItem[] })),
+          }),
         ),
       );
-      return pages.flatMap((p) => p.results).filter((x) => x.poster_path).map((x) => ({ x, t }));
+      const answered = pages.filter((p) => p.status === "fulfilled");
+      if (!answered.length) throw new Error("TMDB discovery is unavailable");
+      return answered.flatMap((p) => p.value.results).filter((x) => x.poster_path).map((x) => ({ x, t }));
     }),
   );
   const mixed: { x: TmdbItem; t: TmdbType }[] = [];
-  for (let i = 0; i < 40; i++) for (const list of lists) if (list[i]) mixed.push(list[i]);
+  for (let i = 0; i < 40 && mixed.length < 48; i++) for (const list of lists) if (list[i]) mixed.push(list[i]);
   const map = await imdbForTmdb(ctx, mixed.map(({ x, t }) => ({ tmdbId: x.id, tmdbType: t })));
   return mixed.flatMap(({ x, t }) => {
     const id = map.get(`${t}:${x.id}`);
@@ -429,23 +410,19 @@ async function discoverGenre(ctx: ActionCtx, genre: string, type?: Kind): Promis
   });
 }
 
-const genreTitle = (genre: string, type?: Kind) =>
-  genre === "Anime"
-    ? "Popular anime"
-    : `Popular ${genre === "Sci-Fi" ? "sci-fi" : genre.toLowerCase()} ${type === "movie" ? "movies" : type === "series" ? "shows" : "movies and shows"}`;
-
-/** A genre chip on the Search page. */
+/** A genre chip on the Search page before tags. Kept for the frontend that's live. */
 export const browse = action({
   args: { token: v.string(), genre: v.string(), type: v.optional(v.union(v.literal("movie"), v.literal("series"))) },
   handler: async (ctx, { token, genre, type }): Promise<{ title: string; results: SearchResult[] }> => {
     const profileId: Id<"profiles"> | null = await ctx.runQuery(internal.profiles.validate, { token });
     if (!profileId) return { title: "", results: [] };
-    const results = await discoverGenre(ctx, genre, type);
+    const tags: Tags = { genres: [genre], type };
+    const results = await discover(ctx, tags);
     const status: Record<string, { status?: SearchResult["status"]; progress?: number }> = await ctx.runQuery(
       internal.titles.statusFor,
       { profileId, ids: results.map((r) => r.id) },
     );
-    return { title: genreTitle(genre, type), results: results.map((r) => ({ ...r, ...status[r.id] })) };
+    return { title: tagsTitle(tags), results: results.map((r) => ({ ...r, ...status[r.id] })) };
   },
 });
 
@@ -455,13 +432,15 @@ type SearchOut = {
   results: SearchResult[];
   person: SearchPerson | null;
   anime: SearchResult[];
+  /** What a tag query ("telugu comedy") found. Named before tags, when it was one genre. */
   genre: { title: string; results: SearchResult[] } | null;
+  tags?: Tags | null;
 };
 
 /**
  * Search through TMDB: it ranks by relevance and popularity and finds people, so "nolan" brings up
- * his films; Cinemeta catches typos; Kitsu adds anime seasons; "horror movies" also browses the
- * genre. Each result says where you stand with it (watched, on your list…).
+ * his films; Cinemeta catches typos; Kitsu adds anime seasons; a query made of tags ("telugu
+ * comedy", "90s horror movies") browses them, and then only titles named like it come along. Each result says where you stand with it (watched, on your list…).
  */
 export const search = action({
   args: { token: v.string(), q: v.string() },
@@ -471,7 +450,7 @@ export const search = action({
     if (!profileId) return empty;
     const query = q.trim().slice(0, 100);
     if (query.length < 2) return empty;
-    const asGenre = parseGenreQuery(query);
+    const tags = parseTags(query);
 
     const [pages, fuzzy, anime, genreResults] = await Promise.all([
       Promise.all(
@@ -482,17 +461,21 @@ export const search = action({
         ),
       ),
       cinemetaSearch(query),
-      asGenre ? Promise.resolve([]) : kitsuSearch(query),
-      asGenre ? discoverGenre(ctx, asGenre.genre, asGenre.type) : Promise.resolve([]),
+      tags ? Promise.resolve([]) : kitsuSearch(query),
+      tags ? discover(ctx, tags) : Promise.resolve([]),
     ]);
     const all = pages.flatMap((p) => p.results);
     const titles = all.filter(
-      (x) => (x.media_type === "movie" || x.media_type === "tv") && x.poster_path && ((x.vote_count ?? 0) >= 10 || (x.popularity ?? 0) >= 8),
+      (x) =>
+        (x.media_type === "movie" || x.media_type === "tv") &&
+        x.poster_path &&
+        ((x.vote_count ?? 0) >= 10 || (x.popularity ?? 0) >= 8) &&
+        (!tags || sameName(x.title ?? x.name ?? "", query)),
     );
 
     // A person among the first few hits, and well known: show what they're known for.
     let person: SearchPerson | null = null;
-    const top = all.slice(0, 4).find((x) => x.media_type === "person" && (x.popularity ?? 0) >= 2 && x.profile_path);
+    const top = tags ? undefined : all.slice(0, 4).find((x) => x.media_type === "person" && (x.popularity ?? 0) >= 2 && x.profile_path);
     let credits: { item: TmdbItem; tmdbType: TmdbType }[] = [];
     if (top) {
       try {
@@ -543,7 +526,8 @@ export const search = action({
     };
     // TMDB leads; Cinemeta's fuzzier matching fills in, and leads when TMDB found little (a typo).
     const fromTmdb = titles.map((x) => map(x, x.media_type as TmdbType));
-    const results = dedupe(fromTmdb.length >= 3 ? [...fromTmdb, ...fuzzy] : [...fuzzy, ...fromTmdb]).slice(0, 36);
+    const named = tags ? fuzzy.filter((r) => sameName(r.name, query)) : fuzzy;
+    const results = dedupe(fromTmdb.length >= 3 || tags ? [...fromTmdb, ...named] : [...named, ...fromTmdb]).slice(0, 36);
     if (person) person.titles = dedupe(credits.map((c) => map(c.item, c.tmdbType)));
     if (person && person.titles.length < 3) person = null;
     // Their films already have a row; the grid below shows everything else.
@@ -562,10 +546,8 @@ export const search = action({
       person: person ? { ...person, titles: person.titles.map(withStatus) } : null,
       // Two or more seasons or films make the anime row worth showing.
       anime: anime.length >= 2 ? anime.map(withStatus) : [],
-      genre:
-        asGenre && genreResults.length
-          ? { title: genreTitle(asGenre.genre, asGenre.type), results: genreResults.map(withStatus) }
-          : null,
+      genre: tags && genreResults.length ? { title: tagsTitle(tags), results: genreResults.map(withStatus) } : null,
+      tags,
     };
   },
 });

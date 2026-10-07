@@ -20,6 +20,7 @@ import type * as lib_mdblist from "../lib/mdblist.js";
 import type * as lib_parse from "../lib/parse.js";
 import type * as lib_providers from "../lib/providers.js";
 import type * as lib_simkl from "../lib/simkl.js";
+import type * as lib_tags from "../lib/tags.js";
 import type * as lib_tmdb from "../lib/tmdb.js";
 import type * as library from "../library.js";
 import type * as messages from "../messages.js";
@@ -50,6 +51,7 @@ declare const fullApi: ApiFromModules<{
   "lib/parse": typeof lib_parse;
   "lib/providers": typeof lib_providers;
   "lib/simkl": typeof lib_simkl;
+  "lib/tags": typeof lib_tags;
   "lib/tmdb": typeof lib_tmdb;
   library: typeof library;
   messages: typeof messages;
