@@ -4,11 +4,6 @@ import type { YouTubePlayer } from "../lib/youtube";
 import { playTrailer } from "../lib/trailerPlayer";
 import { cx } from "./ui";
 
-// YouTube draws its title, a pause button, "More videos" and its logo over an embed for 3 s after it starts
-// playing, and no setting turns them off. Measured: they start fading at 3.0 s and are gone by 3.25 s, counted
-// in time from playback starting, again after any switch or resume (not playback time: 2x speed doesn't help).
-// The trailer stays hidden until they are gone.
-const REVEAL_MS = 3300;
 // Sound comes in with the picture rather than at full volume. Ease-in, because loudness is heard on a log
 // scale: a straight ramp would sound like it jumps up at the start.
 const SOUND_FADE = { duration: 0.5, ease: "easeIn" } as const;
@@ -16,9 +11,9 @@ const SOUND_FADE = { duration: 0.5, ease: "easeIn" } as const;
 /**
  * A title's trailer playing silently behind artwork, with no controls, sized to cover its frame. Trailers
  * of one `kind` share a player that stays loaded (`trailerPlayer.ts`), so the next one starts sooner. It
- * stays invisible until it has played long enough for YouTube's own overlay to fade, so the artwork
- * under it never flashes black, a spinner or a pause button. It stays silent until then too, so the
- * sound never starts before the picture. Paused, it hides again. A trailer YouTube refuses moves on
+ * stays invisible until it is actually playing, so the artwork under it never flashes black or a spinner,
+ * and silent until then too, so the sound never starts before the picture. YouTube's title bar and logo
+ * are cropped away; its pause button shows in the middle for the first 3 s, which no setting removes. Paused, it hides again. A trailer YouTube refuses moves on
  * to the next id; when none play, the artwork simply stays. `delay` waits before loading anything,
  * so passing by costs nothing.
  */
@@ -65,10 +60,7 @@ export function AmbientTrailer({
   // A layout effect, so the shared player leaves the slot before React takes the slot off the page.
   useLayoutEffect(() => {
     if (!mounted || !id || !slot.current) return;
-    let reveal: ReturnType<typeof setTimeout> | undefined;
     const show = (on: boolean) => {
-      clearTimeout(reveal);
-      reveal = undefined;
       setShown(on);
       latest.current.onShown?.(on);
     };
@@ -78,8 +70,7 @@ export function AmbientTrailer({
         if (!latest.current.active) p.pauseVideo();
       },
       onState: (data) => {
-        // Buffering and playing again doesn't restart the wait; only a pause does.
-        if (data === 1 && !reveal) reveal = setTimeout(() => show(true), REVEAL_MS);
+        if (data === 1) show(true);
         // Paused shows YouTube's "More videos" over the picture.
         if (data === 2) show(false);
         if (data === 0) {
@@ -98,7 +89,6 @@ export function AmbientTrailer({
       },
     });
     return () => {
-      clearTimeout(reveal);
       player.current = null;
       release();
     };

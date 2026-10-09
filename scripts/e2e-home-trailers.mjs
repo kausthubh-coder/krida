@@ -31,8 +31,18 @@ async function open(width, height, video) {
   return page;
 }
 
-/** The <video> inside the first YouTube embed under `root`: seconds played and whether it's paused. */
+/** Whether the trailer under `root` is advancing: played on over a second. */
+async function advancing(page, root) {
+  const before = await video(page, root);
+  await page.waitForTimeout(1000);
+  const after = await video(page, root);
+  return after.time > before.time + 0.5 && !after.paused ? after : null;
+}
+
+/** The trailer under `root` (IMDb's file, else the <video> inside a YouTube embed): seconds played and whether it's paused. */
 async function video(page, root) {
+  const file = page.locator(`${root} video`).first();
+  if (await file.count()) return file.evaluate((v) => ({ time: v.currentTime, paused: v.paused }));
   const handle = await page.locator(`${root} iframe[src*="youtube-nocookie.com/embed/"]`).first().elementHandle({ timeout: 1000 }).catch(() => null);
   const frame = await handle?.contentFrame();
   if (!frame) return { time: -1, paused: true };
@@ -49,13 +59,13 @@ const HERO = 'section[aria-label="Featured"]';
 {
   const page = await open(1440, 900, true);
   // The banner rotates until a title slide's trailer plays (not "Continue watching").
-  // The trailer shows (with its sound button) once YouTube's own overlay has faded.
+  // The trailer shows (with its sound button) once it is playing.
   const heroSound = page.locator(HERO).getByRole("button", { name: "Turn sound on" });
   const heroShown = await heroSound.waitFor({ timeout: 45000 }).then(() => true, () => false);
   check(heroShown, "banner trailer shows, with Turn sound on");
-  const hero = await video(page, HERO);
+  const hero = await advancing(page, HERO);
   console.log("hero:", JSON.stringify(hero));
-  check(hero.time > 4 && !hero.paused, "banner trailer plays");
+  check(!!hero, "banner trailer plays");
   await page.waitForTimeout(400);
   await page.screenshot({ path: `${outDir}/hero-trailer.png` });
 
@@ -94,7 +104,7 @@ const HERO = 'section[aria-label="Featured"]';
   await page.mouse.move(r.x + r.width / 2 + 2, r.y + r.height / 2 + 1);
   await page.waitForTimeout(2000);
   check((await card.getAttribute("data-preview")) === "closed", "resting on a poster's buttons doesn't open it");
-  check((await card.locator("iframe").count()) === 0, "...or load its trailer");
+  check((await card.locator("iframe, video").count()) === 0, "...or load its trailer");
   await rate.click();
   await page.waitForTimeout(1500);
   check((await card.getAttribute("data-preview")) === "closed", "clicking one doesn't open it");
@@ -137,9 +147,9 @@ const HERO = 'section[aria-label="Featured"]';
     .waitFor({ timeout: 20000 })
     .then(() => true, () => false);
   check(posterShown, "poster trailer shows, with Turn sound on");
-  const poster = await video(page, '[data-preview="open"]');
+  const poster = await advancing(page, '[data-preview="open"]');
   console.log("poster:", JSON.stringify(poster));
-  check(poster.time > 4 && !poster.paused, "poster trailer plays");
+  check(!!poster, "poster trailer plays");
   await page.waitForTimeout(400);
   const heroPaused = await video(page, HERO);
   check(heroPaused.paused, "banner pauses while a poster plays");
@@ -214,7 +224,7 @@ const HERO = 'section[aria-label="Featured"]';
 {
   const page = await open(390, 844, false);
   await page.waitForTimeout(6000);
-  check((await page.locator(`${HERO} iframe`).count()) === 0, "phone: no banner trailer");
+  check((await page.locator(`${HERO} iframe, ${HERO} video`).count()) === 0, "phone: no banner trailer");
   check((await page.locator('[data-preview="open"]').count()) === 0, "phone: no poster opens");
   await page.close();
 }

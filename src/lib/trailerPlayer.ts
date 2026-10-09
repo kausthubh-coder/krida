@@ -11,9 +11,11 @@ import { loadYouTube, type YouTubePlayer } from "./youtube";
 const START_SECONDS = 2;
 // A player nobody has used for this long is let go (it holds a process and tens of MB).
 const IDLE_MS = 60_000;
-// 16:9 scaled to cover its slot (a size container), a little larger so letterboxing and YouTube's corners fall outside it.
+// Covers its slot (a size container) and is 100 px taller than the picture each way, as Hayase does: YouTube draws
+// its title bar and logo strip at the frame's top and bottom edges, not the picture's, so they fall outside the
+// slot. Only its pause button in the middle, for the first 3 s of playback, can't be cropped away.
 const FRAME_CLASS =
-  "absolute top-1/2 left-1/2 h-[max(100cqh,56.25cqw)] w-[max(100cqw,177.78cqh)] -translate-1/2 scale-[1.12] border-0";
+  "absolute top-1/2 left-1/2 h-[calc(max(100cqh,56.25cqw)+200px)] w-[max(100cqw,177.78cqh)] -translate-1/2 border-0";
 
 export type TrailerEvents = {
   /** The player, once it's loading this trailer: for play, pause and sound. */

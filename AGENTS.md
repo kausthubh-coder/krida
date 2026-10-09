@@ -161,16 +161,17 @@ written rows, so:
 - A poster opening into its trailer lays out once, then only moves things (`expandingPoster.tsx`): the row's cards
   glide by FLIP on CSS transitions whose easing is the spring (`String(spring(...))`), which the compositor runs.
   Don't animate a width or a scroll position per frame there.
-- Trailers on Home can't show sooner than about 3.3 s after they start playing: YouTube draws its title, a pause
-  button and "More videos" over every embed for 3 s after playback starts (after any switch or resume too) and no
-  setting removes them, so a trailer stays hidden until they fade. Everything else is spent before that clock:
+- Trailers on Home are YouTube embeds cropped like Hayase: the frame is 200 px taller than the picture, so
+  YouTube's title bar and logo strip (drawn at the frame's edges) fall outside it, and a trailer shows as soon as it
+  plays. Its pause button in the middle stays for the first 3 s of playback (again after a switch or resume); no
+  setting removes it and no crop reaches it.
   - Home's rows carry each title's trailer id (MDBList's, `trailer` on row items), so a poster needs no lookup.
   - The banner and the posters each keep one YouTube player (`trailerPlayer.ts`) and move it into the next slot
     with `moveBefore`, which doesn't reload a frame (re-parenting any other way does). Switching videos takes about
     0.4 s against about 1 s for a new player. Browsers without `moveBefore` get a player per trailer.
   - A mouse entering a row gets the poster player ready (`useWarmRow`); a rest of 100 ms starts the trailer hidden.
-  - Measured on dev (Chrome, 1440 px): a poster opens 470 ms after the pointer settles, and its trailer shows at
-    about 3.85 s (4.3 s before the shared players).
+  - Measured on dev (Chrome, 1440 px): a poster opens about 475 ms after the pointer settles and its trailer shows
+    at about 0.55 s (median; 3.85 s when it waited for YouTube's overlay to fade).
 - Buttons revealed on hover blur what's behind them only while shown (`data-card` / `data-hover-reveal` in
   `styles.css`). A `backdrop-filter` is a compositor layer even when transparent; Home had hundreds.
 - `scripts/perf.mjs` times cold loads and interactions in Chrome against a production build (dev backend, a

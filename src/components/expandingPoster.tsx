@@ -25,8 +25,7 @@ const REST_PX = 12;
 const CLOSE_DELAY_MS = 400;
 const WARM_MS = 180;
 const WARM_FOR_MS = 600;
-// The trailer starts early in the rest, out of sight: YouTube's own overlay only fades about 3 s after
-// playback starts, so every moment before the poster opens is waiting the viewer doesn't see.
+// The trailer starts early in the rest, out of sight, so it is already playing when the poster opens.
 const PRIME_MS = 100;
 // Grows with a little give and settles quietly; closing is quicker and doesn't bounce.
 const OPEN = { type: "spring", visualDuration: 0.42, bounce: 0.25 } as const;
@@ -398,7 +397,7 @@ export function ExpandingPoster({
           )}
         >
           <AnimatePresence initial={false}>
-            {shown && (
+            {shown && open && (
               <motion.div key="sound" {...ARRIVE} exit={LEAVE} transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}>
                 <IconButton label={sound ? "Turn sound off" : "Turn sound on"} tone="glass" className="min-h-11 min-w-11" onClick={() => setSound(!sound)}>
                   {sound ? <SpeakerHighIcon /> : <SpeakerSlashIcon />}
