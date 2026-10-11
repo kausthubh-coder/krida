@@ -1,7 +1,8 @@
 /**
  * Refraction for liquid glass: the backdrop bends at a glass control's rim and stays straight in the middle,
  * like a lens, instead of only blurring. Chromium is the only engine that renders an SVG filter in
- * `backdrop-filter` (Safari and Firefox accept it and draw nothing), so everywhere else glass stays frosted.
+ * `backdrop-filter` (Safari and Firefox accept it and draw nothing), so everywhere else glass stays frosted,
+ * unless it holds a copy of what's behind it (`RefractCopy`): every engine can bend an element with `filter`.
  *
  * Add `refract` to a `glass` element and it gets a displacement map drawn for its size and corner radius:
  * `--lens` holds the filter and `data-lensed` switches the glass to it (see styles.css). The filter is sized to
@@ -31,6 +32,10 @@ export function canRefract() {
   const brands = (navigator as Navigator & { userAgentData?: { brands: { brand: string }[] } }).userAgentData?.brands;
   return !!brands?.some((b) => b.brand === "Chromium");
 }
+
+/** What wears the lenses: the glass itself where the backdrop can bend, otherwise the copies inside it. */
+const copies = !canRefract();
+const WEARS = copies ? "[data-refract-copy]" : ".refract";
 
 /**
  * A displacement map for a rounded rectangle: red moves pixels across, green moves them down, 128 is still.
@@ -102,16 +107,18 @@ function lensFor(key: string, w: number, h: number, r: number) {
     width: "1",
     height: "1",
     filterUnits: "objectBoundingBox",
-    primitiveUnits: "objectBoundingBox",
+    // Safari reads a bounding-box scale against the height for the vertical bend, so copies give it in pixels
+    // and let the map fill the filter's region on its own.
+    primitiveUnits: copies ? "userSpaceOnUse" : "objectBoundingBox",
     "color-interpolation-filters": "sRGB",
   }).forEach(([k, v]) => filter.setAttribute(k, v));
   const image = document.createElementNS(SVG_NS, "feImage");
-  Object.entries({ x: "0", y: "0", width: "1", height: "1", preserveAspectRatio: "none", result: "map" }).forEach(([k, v]) =>
-    image.setAttribute(k, v),
-  );
+  Object.entries(copies ? {} : { x: "0", y: "0", width: "1", height: "1" }).forEach(([k, v]) => image.setAttribute(k, v));
+  image.setAttribute("preserveAspectRatio", "none");
+  image.setAttribute("result", "map");
   const displace = document.createElementNS(SVG_NS, "feDisplacementMap");
   // In bounding-box units the scale is a fraction of the width.
-  Object.entries({ in: "SourceGraphic", in2: "map", scale: String(scale / w), xChannelSelector: "R", yChannelSelector: "G" }).forEach(
+  Object.entries({ in: "SourceGraphic", in2: "map", scale: String(copies ? scale : scale / w), xChannelSelector: "R", yChannelSelector: "G" }).forEach(
     ([k, v]) => displace.setAttribute(k, v),
   );
   filter.append(image, displace);
@@ -173,6 +180,9 @@ function fit(el: HTMLElement, w: number, h: number) {
   });
 }
 
+// Safari has no idle callbacks; there the map is drawn on the next task.
+const idle = (f: () => void) => (typeof requestIdleCallback === "function" ? requestIdleCallback(f, { timeout: 500 }) : setTimeout(f));
+
 function forget(el: HTMLElement) {
   window.clearTimeout(timers.get(el));
   wanted.delete(el);
@@ -182,11 +192,11 @@ function forget(el: HTMLElement) {
 }
 
 /**
- * Watches the page for `.refract` glass and keeps each one's lens fitted to its size. Call once at startup;
- * it does nothing outside Chromium or with reduced transparency on, and undoes itself if that turns on.
+ * Watches the page for `.refract` glass (or, outside Chromium, the copies inside it) and keeps each one's lens
+ * fitted to its size. Call once at startup; it does nothing with reduced transparency on, and undoes itself if
+ * that turns on.
  */
 export function startRefraction() {
-  if (!canRefract()) return;
   const reduced = matchMedia("(prefers-reduced-transparency: reduce)");
   const watched = new Set<HTMLElement>();
   const sizes = new ResizeObserver((entries) => {
@@ -201,7 +211,7 @@ export function startRefraction() {
       // a page switch or a scroll can't.
       timers.set(
         el,
-        window.setTimeout(() => requestIdleCallback(() => el.isConnected && fit(el, w, h), { timeout: 500 }), SETTLE_MS),
+        window.setTimeout(() => idle(() => el.isConnected && fit(el, w, h)), SETTLE_MS),
       );
     }
   });
@@ -217,8 +227,8 @@ export function startRefraction() {
   };
   const each = (node: Node, f: (el: HTMLElement) => void) => {
     if (!(node instanceof HTMLElement)) return;
-    if (node.classList.contains("refract")) f(node);
-    node.querySelectorAll<HTMLElement>(".refract").forEach(f);
+    if (node.matches(WEARS)) f(node);
+    node.querySelectorAll<HTMLElement>(WEARS).forEach(f);
   };
   const tree = new MutationObserver((records) => {
     for (const record of records) {

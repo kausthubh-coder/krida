@@ -32,6 +32,7 @@ import { Rail } from "../components/rail";
 import { Avatar, Button, buttonClass, cx, EmptyState, IconButton, Segmented } from "../components/ui";
 import { SourcesSheet } from "../components/sources";
 import { RateButton } from "../components/taste";
+import { RefractCopy } from "../components/refractCopy";
 import { CardActions } from "../components/actions";
 import { ListButton, toolbarItem } from "../components/watchStatus";
 import { RatingsStrip } from "../components/ratings";
@@ -123,6 +124,17 @@ function Backdrop({ meta, filling }: { meta: Meta; filling: boolean }) {
   );
 }
 
+/** The backdrop with the shade that keeps the hero's words readable. Drawn twice: behind the page and in its glass. */
+function Hero({ meta, filling }: { meta: Meta; filling: boolean }) {
+  return (
+    <>
+      <Backdrop meta={meta} filling={filling} />
+      <div aria-hidden className="absolute inset-0 -z-10 bg-linear-to-t from-page via-page/60 to-page/10" />
+      <div aria-hidden className="absolute inset-0 -z-10 bg-linear-to-r from-page/90 via-page/30 to-transparent" />
+    </>
+  );
+}
+
 function TitleView({ meta, filling }: { meta: Meta; filling: boolean }) {
   const { token } = useAuthed();
   const play = usePlay();
@@ -153,6 +165,7 @@ function TitleView({ meta, filling }: { meta: Meta; filling: boolean }) {
   const info = useTitleInfo(meta.type, infoId);
   const trailers = useMemo(() => trailerIds(meta, info?.trailer), [meta, info?.trailer]);
   const [trailerOpen, setTrailerOpen] = useState(false);
+  const hero = useRef<HTMLElement>(null);
   const target = useMemo(() => playTarget(meta, progress, simkl?.next), [meta, progress, simkl?.next]);
   const watchedElsewhere = useMemo(() => new Set(simkl?.watched ?? []), [simkl?.watched]);
   const targetMedia = mediaFor(meta, target.video);
@@ -232,10 +245,8 @@ function TitleView({ meta, filling }: { meta: Meta; filling: boolean }) {
   return (
     <main className="pb-16">
       {/* The artwork runs on under the docked Party panel, so its glass has a picture behind it. */}
-      <section className="relative isolate -mr-(--dock-width) flex min-h-[78dvh] items-end overflow-hidden pr-(--dock-width)">
-        <Backdrop meta={meta} filling={filling} />
-        <div aria-hidden className="absolute inset-0 -z-10 bg-linear-to-t from-page via-page/60 to-page/10" />
-        <div aria-hidden className="absolute inset-0 -z-10 bg-linear-to-r from-page/90 via-page/30 to-transparent" />
+      <section ref={hero} className="relative isolate -mr-(--dock-width) flex min-h-[78dvh] items-end overflow-hidden pr-(--dock-width)">
+        <Hero meta={meta} filling={filling} />
 
         <div className="flex w-full max-w-3xl flex-col gap-4 px-4 pt-32 pb-8 md:px-12">
           <TitleArt imdbId={meta.id} name={meta.name} logo={meta.logo} size="page" />
@@ -289,6 +300,9 @@ function TitleView({ meta, filling }: { meta: Meta; filling: boolean }) {
               )}
             </div>
             <div role="group" aria-label={`${meta.name} actions`} className="glass refract flex h-12 items-center gap-1 self-stretch rounded-full p-1 md:self-auto">
+              <RefractCopy stage={hero}>
+                <Hero meta={meta} filling={filling} />
+              </RefractCopy>
               {trailers.length > 0 && (
                 <button type="button" onClick={() => setTrailerOpen(true)} className={cx(toolbarItem, "pl-3.5 max-sm:w-10 max-sm:px-0")}>
                   <MonitorPlayIcon aria-hidden className="shrink-0 text-[20px]" />

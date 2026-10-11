@@ -152,6 +152,8 @@
  */
 :root {
   --glass-tint: oklch(0.23 0.008 60 / 0.34);
+  /* A sheen from above, brightest toward the top left. */
+  --glass-sheen: radial-gradient(120% 90% at 25% 0%, oklch(1 0 0 / 0.13), oklch(1 0 0 / 0.02) 60%);
   --glass-thick-tint: oklch(0.2 0.008 60 / 0.72);
   --glass-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
   /* The rim: light catches the top-left curve hardest and glints again at the bottom right, like a drop. */
@@ -164,9 +166,8 @@
   );
 }
 @utility glass {
-  /* A sheen from above, brightest toward the top left. */
   background:
-    radial-gradient(120% 90% at 25% 0%, oklch(1 0 0 / 0.13), oklch(1 0 0 / 0.02) 60%),
+    var(--glass-sheen),
     var(--glass-grain) 0 0 / 160px,
     var(--glass-tint);
   /* Saturation keeps the colors behind vivid instead of greyed; it folds into the blur's pass. */
@@ -220,6 +221,48 @@
 .glass.refract[data-lensed] {
   -webkit-backdrop-filter: var(--lens) blur(9px) saturate(1.7) brightness(1.04);
   backdrop-filter: var(--lens) blur(9px) saturate(1.7) brightness(1.04);
+}
+/*
+ * Safari and Firefox bend a copy of what's behind the glass instead (components/refractCopy.tsx). Until its lens
+ * is in, the glass stays frosted; then the copy replaces the backdrop blur and the tint is drawn over it. The copy
+ * is blurred whole before it bends, so its edges blur into the picture around them rather than into nothing; 5px
+ * there reads like Chromium's 9px after the bend.
+ */
+[data-refract-copy],
+[data-refract-tint] {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+  visibility: hidden;
+}
+[data-refract-copy] > span {
+  position: absolute;
+  left: var(--copy-x);
+  top: var(--copy-y);
+  width: var(--copy-w);
+  height: var(--copy-h);
+  isolation: isolate;
+  filter: blur(5px);
+}
+html:not([data-surfaces="solid"]) .glass.refract:has(> [data-refract-copy][data-lensed]) {
+  isolation: isolate;
+  background: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  & > [data-refract-copy] {
+    visibility: visible;
+    filter: var(--lens) saturate(1.7) brightness(1.04);
+  }
+  & > [data-refract-tint] {
+    visibility: visible;
+    background:
+      var(--glass-sheen),
+      var(--glass-grain) 0 0 / 160px,
+      var(--glass-tint);
+  }
 }
 /*
  * Under an open sheet the page is dimmed and inert, so its glass stops blurring: otherwise every frame the
