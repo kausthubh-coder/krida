@@ -260,6 +260,12 @@ about two and a half rows in view. Grids use the same sizes (`grid-posters`, `gr
   projects) and live 5 days; closing a PR deletes its preview (`.github/workflows/convex-preview-cleanup.yml`, needs
   the `CONVEX_TEAM_TOKEN` repo secret). A preview failing with `DeploymentQuotaReached` means that limit is full. T3 copies the main checkout's `.env.local` into new worktrees without overwriting
   an existing file. Server provider secrets stay in Convex, not in the frontend environment.
+- **After a PR merges or closes,** clean up after it in the same session. Delete its remote branch
+  (`gh pr merge --delete-branch`, or `git push origin --delete <branch>`), its Convex preview
+  (`scripts/delete-convex-preview.mjs`), and its Vercel previews. Leave your own worktree: your thread runs in it.
+  To clean up stale worktrees, branches and previews in bulk, use the `cleanup-merged` skill
+  (`.claude/skills/cleanup-merged`, also in `.agents/skills/cleanup-merged`). Never remove an open PR's branch or
+  previews, a worktree a running thread uses, or one created after you took your list. Back up first.
 - **Respect API limits.**
   - Simkl: see "Simkl sync" below. Never poll on a timer, or the client id gets suspended.
   - MDBList: free plan is 1000 requests a day; batch up to 200 ids per POST, and ratings are cached for 7 days.
