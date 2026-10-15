@@ -16,6 +16,7 @@ import { timeLeft } from "../../ui/format";
 import { errorMessage, mediaFor } from "../play";
 import { playAdd } from "../../ui/sound";
 import { Art } from "../../ui/artwork";
+import { useWheelScrollsX } from "../../ui/wheelScroll";
 import { Button, cx, IconButton, Spinner } from "../../ui/ui";
 import type { Member, RoomData } from "./shared";
 import { HEADER_ICON, SidePanel } from "./panels";
@@ -64,6 +65,7 @@ export function EpisodesView({
   const current = useRef<HTMLLIElement>(null);
   const list = useRef<HTMLOListElement>(null);
   const tabs = useRef<HTMLDivElement>(null);
+  useWheelScrollsX(tabs, seasons.length > 1);
   // Opened from the keyboard, focus goes in: to the episode after this one, or the first that can be picked.
   const byKeyboard = useRef(!!document.activeElement?.matches(":focus-visible"));
   useEffect(() => {

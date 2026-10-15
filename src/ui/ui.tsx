@@ -1,6 +1,7 @@
 import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { Link } from "react-router";
 import { useLiquidLens } from "./lens";
+import { useWheelScrollsX } from "./wheelScroll";
 import { initials } from "./format";
 
 export function cx(...parts: (string | false | null | undefined)[]) {
@@ -214,6 +215,7 @@ export function Segmented<T extends string>({
   className?: string;
 }) {
   const { ref, lens } = useLiquidLens<HTMLDivElement>(value);
+  useWheelScrollsX(ref);
   return (
     // The padding gives focus rings and the lens's shadow room inside the scroller, which clips both ways; the
     // negative margin keeps the tabs on the page's edges. An edge that hides more tabs fades.

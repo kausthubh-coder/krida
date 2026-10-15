@@ -43,6 +43,14 @@ check("the current episode is in view", await now.isVisible());
 check("the current episode can't be picked again", await now.getByRole("button").isDisabled());
 check("seasons are tabs", (await panel.getByRole("tab").count()) >= 5);
 check("the season on now is selected", (await panel.getByRole("tab", { selected: true }).textContent()) === "Season 1");
+// The season strip hides its scrollbar, so a mouse wheel over it brings the seasons past the edge into view.
+const seasonTabs = panel.getByRole("tablist", { name: "Seasons" });
+const tabsBox = await seasonTabs.boundingBox();
+await page.mouse.move(tabsBox.x + tabsBox.width / 2, tabsBox.y + tabsBox.height / 2);
+for (let i = 0; i < 10; i++) await page.mouse.wheel(0, 100);
+await page.waitForTimeout(300);
+check("the wheel scrolls to the last season", await seasonTabs.evaluate((el) => el.scrollLeft > 0 && el.scrollLeft >= el.scrollWidth - el.clientWidth - 1));
+for (let i = 0; i < 10; i++) await page.mouse.wheel(0, -100);
 check("the button shows the panel is open", (await episodesButton.getAttribute("aria-pressed")) === "true");
 await page.screenshot({ path: `${outDir}/episodes-open.png` });
 
