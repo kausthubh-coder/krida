@@ -82,6 +82,19 @@
  */
 @custom-variant short (@media (orientation: landscape) and (height < 32rem));
 
+/*
+ * `md:` for what's in the watch room. A phone held upright draws the room turned on its side (useTurned in
+ * features/player/turn.ts), as wide as the screen is tall, while the window it measures stays narrow.
+ */
+@custom-variant wide {
+  @media (width >= 48rem) {
+    @slot;
+  }
+  &:where([data-turned], [data-turned] *) {
+    @slot;
+  }
+}
+
 /* Inter's metrics on Arial, so nothing moves when the web font arrives. */
 @font-face {
   font-family: "Inter Fallback";
@@ -155,6 +168,23 @@
   }
   html[data-player] {
     scrollbar-gutter: auto;
+  }
+  /* The room's safe areas, in its own frame. A phone held upright draws it turned a quarter clockwise (useTurned),
+     so the notch and status bar sit at its left and the home bar at its right. */
+  .room {
+    /* The room's height, which turned is the screen's width. */
+    --room-h: 100dvh;
+    --safe-top: env(safe-area-inset-top);
+    --safe-right: env(safe-area-inset-right);
+    --safe-bottom: env(safe-area-inset-bottom);
+    --safe-left: env(safe-area-inset-left);
+  }
+  .room[data-turned] {
+    --room-h: 100vw;
+    --safe-top: env(safe-area-inset-right);
+    --safe-right: env(safe-area-inset-bottom);
+    --safe-bottom: env(safe-area-inset-left);
+    --safe-left: env(safe-area-inset-top);
   }
   html {
     scrollbar-color: oklch(1 0 0 / 0.18) transparent;

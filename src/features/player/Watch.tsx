@@ -11,11 +11,11 @@ import { useAuthed } from "../../data/session";
 import { episodeLabel } from "../../ui/format";
 import { errorMessage, type Media, SourcesSheet } from "../play";
 import { playReady } from "../../ui/sound";
-import { ButtonLink, IconButton, Spinner } from "../../ui/ui";
+import { ButtonLink, cx, IconButton, Spinner } from "../../ui/ui";
 import { usePartyPanel, SwitchPrompt, EpisodesPanel, PartyButton, PartyPanel, useUpNext, ArrivalBanner, useEventToasts, useJoinMoments, useReactionSounds, ONLINE_MS, type RoomData } from "../party";
 import { Preparing } from "./Preparing";
 import { Player } from "./Player";
-import { useReleaseOrientation } from "./touch";
+import { useLandscapeRoom, useTurned } from "./turn";
 import { canGoBack } from "../../ui/history";
 import { useNow } from "../../ui/clock";
 
@@ -98,7 +98,8 @@ function Room({ room }: { room: RoomData }) {
   const retry = useMutation(api.rooms.retry);
   const heartbeat = useMutation(api.rooms.heartbeat);
 
-  useReleaseOrientation();
+  useLandscapeRoom();
+  const turned = useTurned();
   useEffect(() => {
     document.documentElement.dataset.player = "";
     return () => {
@@ -147,7 +148,14 @@ function Room({ room }: { room: RoomData }) {
   );
 
   return (
-    <div className="fixed inset-0 overflow-hidden bg-black text-fg">
+    <div
+      data-turned={turned || undefined}
+      className={cx(
+        "room fixed overflow-hidden bg-black text-fg",
+        // Turned a quarter clockwise about its top left corner, then slid back across: its width is the screen's height.
+        turned ? "top-0 left-0 h-[100vw] w-[100dvh] origin-top-left translate-x-[100vw] rotate-90" : "inset-0",
+      )}
+    >
       {playing ? (
         <Player
           key={room.stream!._id}
@@ -170,7 +178,7 @@ function Room({ room }: { room: RoomData }) {
           onRetry={() => void retry({ token, roomId: room._id })}
           onSources={() => setSourcesOpen(true)}
           topBar={
-            <div className="flex items-center gap-3 p-4 md:p-6">
+            <div className="flex items-center gap-3 p-4 wide:p-6">
               <IconButton label="Back" tone="glass" onClick={exit}>
                 <ArrowLeftIcon />
               </IconButton>

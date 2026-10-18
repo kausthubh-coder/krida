@@ -83,8 +83,8 @@ export function NextCards({ room, upNext, nextUp, panelOpen, showUpNext, hidden,
           animate={{ opacity: 1, y: 0, transition: { duration: 0.24, ease: [0.23, 1, 0.32, 1] } }}
           exit={{ opacity: 0, transition: { duration: 0.12, ease: "easeIn" } }}
           className={cx(
-            "absolute right-4 bottom-44 flex w-[min(400px,calc(100%-32px))] gap-3 rounded-sheet glass-thick p-3 md:right-6",
-            panelOpen && "md:right-[408px]",
+            "absolute right-4 bottom-44 flex w-[min(400px,calc(100%-32px))] gap-3 rounded-sheet glass-thick p-3 wide:right-6",
+            panelOpen && "wide:right-[408px]",
           )}
         >
           <Art
@@ -154,8 +154,8 @@ export function NextCards({ room, upNext, nextUp, panelOpen, showUpNext, hidden,
           animate={{ opacity: 1, y: 0, transition: { duration: 0.24, ease: [0.23, 1, 0.32, 1] } }}
           exit={{ opacity: 0, transition: { duration: 0.12, ease: "easeIn" } }}
           className={cx(
-            "absolute right-4 bottom-44 flex w-[min(360px,calc(100%-32px))] flex-col gap-3 rounded-sheet glass-thick p-4 md:right-6",
-            panelOpen && "md:right-[408px]",
+            "absolute right-4 bottom-44 flex w-[min(360px,calc(100%-32px))] flex-col gap-3 rounded-sheet glass-thick p-4 wide:right-6",
+            panelOpen && "wide:right-[408px]",
           )}
         >
           <div>
@@ -197,7 +197,7 @@ export function FilmEnded({ show, room, panelOpen, onBackToPicking, onLeave }: {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1, transition: { duration: 0.3, ease: [0.23, 1, 0.32, 1] } }}
           exit={{ opacity: 0, transition: { duration: 0.15, ease: "easeIn" } }}
-          className={cx("absolute inset-0 grid place-items-center bg-black/70 px-6 backdrop-blur-sm", panelOpen && "md:pr-[384px]")}
+          className={cx("absolute inset-0 grid place-items-center bg-black/70 px-6 backdrop-blur-sm", panelOpen && "wide:pr-[384px]")}
         >
           <div className="flex max-w-md flex-col items-center gap-5 text-center">
             <div className="flex flex-col gap-1">

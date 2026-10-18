@@ -4,6 +4,7 @@ import { CheckIcon, SpeakerHighIcon, SpeakerLowIcon, SpeakerSlashIcon } from "@p
 import { formatTime, languageName } from "../../ui/format";
 import { cx, IconButton, Spinner } from "../../ui/ui";
 import type { FramePreview, PreviewState } from "./framePreview";
+import { localPoint } from "./turn";
 
 // ---------------------------------------------------------------------------------------------
 // Controls
@@ -82,11 +83,12 @@ export function Seekbar({
   const [frame, setFrame] = useState<PreviewState>({ shown: false, stale: false });
   const shown = drag ?? time;
   const pct = (t: number) => (duration > 0 ? Math.min(100, Math.max(0, (t / duration) * 100)) : 0);
-  const at = (clientX: number) => {
-    const r = bar.current!.getBoundingClientRect();
-    const x = Math.min(r.width, Math.max(0, clientX - r.left));
+  const at = (e: { clientX: number; clientY: number }) => {
+    // Along the bar as it's drawn, which on a phone held upright is turned on its side.
+    const p = localPoint(e, bar.current!);
+    const x = Math.min(p.width, Math.max(0, p.x));
     const half = preview ? PREVIEW_WIDTH / 2 + 8 : 0;
-    return { t: (x / r.width) * duration, x: Math.min(window.innerWidth - half - r.left, Math.max(half - r.left, x)) };
+    return { t: (x / p.width) * duration, x: Math.min(p.frame - half - p.left, Math.max(half - p.left, x)) };
   };
   const point = (p: { t: number; x: number }) => {
     setHover(p);
@@ -121,19 +123,19 @@ export function Seekbar({
       onPointerDown={(e) => {
         if (!duration) return;
         e.currentTarget.setPointerCapture(e.pointerId);
-        const p = at(e.clientX);
+        const p = at(e);
         setDrag(p.t);
         // A finger has no hover: the picture shows while it holds the bar.
         point(p);
       }}
       onPointerMove={(e) => {
         if (!duration) return;
-        const p = at(e.clientX);
+        const p = at(e);
         point(p);
         if (drag !== null) setDrag(p.t);
       }}
       onPointerUp={(e) => {
-        if (drag !== null) onSeek(at(e.clientX).t);
+        if (drag !== null) onSeek(at(e).t);
         setDrag(null);
         if (e.pointerType !== "mouse") away();
       }}
@@ -239,10 +241,13 @@ export function Volume({
 export function Popover({
   title,
   showTitle = true,
+  below = false,
   children,
   onClose,
 }: {
   title: string;
+  /** Opens under its button, for the controls at the top of a phone's picture. */
+  below?: boolean;
   /** Menus made of labelled sections name themselves only to screen readers. */
   showTitle?: boolean;
   children: ReactNode;
@@ -268,7 +273,10 @@ export function Popover({
       ref={ref}
       initial={{ opacity: 0, scale: 0.95 }}
       animate={{ opacity: 1, scale: 1, transition: { duration: 0.18, ease: [0.23, 1, 0.32, 1] } }}
-      className="pointer-events-auto absolute right-0 bottom-full mb-3 flex max-h-[min(420px,60dvh)] w-72 origin-bottom-right flex-col overflow-hidden rounded-menu glass-thick"
+      className={cx(
+        "pointer-events-auto absolute right-0 flex max-h-[min(420px,calc(var(--room-h,100dvh)*0.6))] w-72 flex-col overflow-hidden rounded-menu glass-thick",
+        below ? "top-full mt-3 origin-top-right" : "bottom-full mb-3 origin-bottom-right",
+      )}
       role="dialog"
       aria-label={title}
     >

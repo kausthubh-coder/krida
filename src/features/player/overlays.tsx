@@ -55,7 +55,7 @@ export function LevelMeter({ level }: { level: TouchLevel | null }) {
           role="status"
           aria-label={`${level.kind === "brightness" ? "Brightness" : "Volume"} ${Math.round(level.value * 100)}%`}
           exit={{ opacity: 0, transition: { duration: 0.15, ease: "easeIn" } }}
-          className="glass pointer-events-none absolute top-[calc(env(safe-area-inset-top)+20px)] left-1/2 flex h-11 -translate-x-1/2 items-center gap-3 rounded-full px-4 text-fg"
+          className="glass pointer-events-none absolute top-[calc(var(--safe-top)+20px)] left-1/2 flex h-11 -translate-x-1/2 items-center gap-3 rounded-full px-4 text-fg"
         >
           {icon}
           <span className="relative h-1 w-32 overflow-hidden rounded-full bg-white/25">
@@ -77,7 +77,7 @@ export function StatusPills({ panelOpen, waitingForOthers, holdFor, note }: {
     <div
       className={cx(
         "pointer-events-none absolute inset-x-0 top-20 flex flex-col items-center gap-2 px-4",
-        panelOpen && "md:pr-[408px]",
+        panelOpen && "wide:pr-[408px]",
       )}
     >
       <AnimatePresence>
@@ -123,8 +123,10 @@ export function StatusPills({ panelOpen, waitingForOthers, holdFor, note }: {
  * Skip buttons, and what was skipped, stay visible on their own, even with the controls hidden. They make room for
  * the controls by transform: moving glass by layout would re-blur it every frame.
  */
-export function SkipStack({ visible, panelOpen, menuOpen, receipt, held, onHold, onFocusHold, onReceiptDone, watchSkipped, skip, keepersNote, onSkip, reduceMotion }: {
+export function SkipStack({ visible, phone, panelOpen, menuOpen, receipt, held, onHold, onFocusHold, onReceiptDone, watchSkipped, skip, keepersNote, onSkip, reduceMotion }: {
   visible: boolean;
+  /** A phone has only the timeline along the bottom, and the volume slider holds the right edge while it shows. */
+  phone: boolean;
   panelOpen: boolean;
   menuOpen: boolean;
   receipt: Receipt | null;
@@ -141,9 +143,9 @@ export function SkipStack({ visible, panelOpen, menuOpen, receipt, held, onHold,
   return (
     <div
       className={cx(
-        "pointer-events-none absolute right-4 bottom-8 flex flex-col items-end gap-2 transition-transform duration-200 ease-snappy md:right-6",
-        visible && "-translate-y-36",
-        panelOpen && "md:right-[408px]",
+        "pointer-events-none absolute right-4 bottom-8 flex flex-col items-end gap-2 transition-transform duration-200 ease-snappy wide:right-6",
+        visible && (phone ? "-translate-x-14 -translate-y-10" : "-translate-y-36"),
+        panelOpen && "wide:right-[408px]",
       )}
     >
       <AnimatePresence>
@@ -231,7 +233,7 @@ export function ChatOverlay({ room, floating, visible, onOpenParty }: {
   return (
     <div
       className={cx(
-        "absolute bottom-8 left-4 flex max-w-[min(420px,calc(100%-32px))] flex-col items-start gap-2 transition-transform duration-200 ease-snappy md:left-6",
+        "absolute bottom-8 left-4 flex max-w-[min(420px,calc(100%-32px))] flex-col items-start gap-2 transition-transform duration-200 ease-snappy wide:left-6",
         visible && "-translate-y-36",
       )}
     >

@@ -4,7 +4,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { ArrowClockwiseIcon, ArrowLeftIcon, FilmStripIcon, PlayIcon, WarningCircleIcon } from "@phosphor-icons/react";
 import { api } from "../../../convex/_generated/api";
 import { useAuthed } from "../../data/session";
-import { canFullscreen, toggleFullscreen as toggleAppFullscreen, useFullscreen } from "../../ui/fullscreen";
+import { canFullscreen, isPhone, toggleFullscreen as toggleAppFullscreen, useFullscreen } from "../../ui/fullscreen";
 import { Button, cx, IconButton, Spinner } from "../../ui/ui";
 import type { Media } from "../play";
 import { ReactionLayer, SITE, type Member, type RoomData, type UpNext } from "../party";
@@ -14,6 +14,7 @@ import { useFramePreview } from "./framePreview";
 import { FilmEnded, NextCards, StillWatching } from "./endCards";
 import { useAutoHide, usePlayerKeys, type PlayerMenu } from "./keys";
 import { useFloatingChat, useRoomNotes } from "./notes";
+import { CenterControls, LevelSlider } from "./phone";
 import { ChatOverlay, LevelMeter, SeekRipple, SkipStack, StatusPills } from "./overlays";
 import { useRoomSync, type Playback } from "./playbackSync";
 import { PlayerControls } from "./PlayerControls";
@@ -22,7 +23,8 @@ import { useAutoSkip, useBufferingHold } from "./together";
 import { useUpNextFlow } from "./upNext";
 import { usePresence, useSaveProgress } from "./useProgress";
 import { useSubtitles } from "./useSubtitles";
-import { brightnessFilter, useAutoRotate, useMediaSession, useTouchGestures } from "./touch";
+import { brightnessFilter, canSetVolume, useMediaSession, useTouchGestures } from "./touch";
+import { useAutoRotate } from "./turn";
 import { useAutoStart, useHlsStream, useVideoState } from "./useVideo";
 
 /**
@@ -86,6 +88,8 @@ export function Player({
   const preview = useFramePreview(`${SITE}/hls/playlist.m3u8?s=${stream._id}&a=0&t=${token}`, stream.size, video);
 
   const fullscreen = useFullscreen();
+  // A phone gets the controls over the picture, as YouTube and Nuvio do (phone.tsx).
+  const [phone] = useState(isPhone);
   const [blocked, setBlocked] = useState(false);
   const [fatal, setFatal] = useState<string | null>(null);
   const [menu, setMenu] = useState<PlayerMenu>(null);
@@ -183,6 +187,7 @@ export function Player({
   const note = useRoomNotes(room, me);
   const { overlayOn, floating } = useFloatingChat(room, me, token);
 
+  const loading = (waiting && !paused) || (!video?.readyState && !fatal);
   const { active, wake, rest } = useAutoHide();
   const visible = active || paused || menu !== null || blocked || !!fatal;
   const touch = useTouchGestures({
@@ -264,21 +269,21 @@ export function Player({
         onDoubleClick={() => !touch.touching() && toggleFullscreen()}
       />
       <SeekRipple seek={touch.seek} />
-      <LevelMeter level={touch.level} />
+      {!phone && <LevelMeter level={touch.level} />}
 
       {/* Subtitles ride above the controls when they're showing. */}
       {subtitles.cueHtml && (
         <div
           className={cx(
             "pointer-events-none absolute inset-x-0 bottom-12 flex justify-center px-6 text-center transition-transform duration-200 ease-snappy",
-            visible && "-translate-y-36",
+            visible && (phone ? "-translate-y-10" : "-translate-y-36"),
           )}
         >
           <p className="subtitle-cue max-w-[42ch] text-white" dangerouslySetInnerHTML={{ __html: subtitles.cueHtml }} />
         </div>
       )}
 
-      {(waiting && !paused) || (!video?.readyState && !fatal) ? (
+      {loading && !phone ? (
         <div className="pointer-events-none absolute inset-0 grid place-items-center">
           <Spinner className="size-10 border-[3px] text-white/80" />
         </div>
@@ -297,15 +302,16 @@ export function Player({
       <div
         className={cx(
           // Clear of a notch and the status bar; the picture itself runs under them.
-          "pointer-events-none absolute top-[env(safe-area-inset-top)] right-[env(safe-area-inset-right)] left-[env(safe-area-inset-left)] z-10 flex items-center gap-3 p-4 transition-[padding] duration-200 md:p-6",
-          panelOpen && "md:pr-[408px]",
+          "pointer-events-none absolute top-(--safe-top) right-(--safe-right) left-(--safe-left) z-10 flex items-center gap-3 p-4 transition-[padding] duration-200 wide:p-6",
+          panelOpen && "wide:pr-[408px]",
         )}
       >
         <IconButton label="Back" tone="glass" onClick={onExit} className={cx("pointer-events-auto", fade(visible))}>
           <ArrowLeftIcon />
         </IconButton>
         <span className="flex-1" />
-        {othersBuffering.length > 0 && (
+        {/* A phone's title and buttons fill the rest of this row (PlayerControls). */}
+        {!phone && othersBuffering.length > 0 && (
           <span
             className={cx("hidden items-center gap-2 rounded-full glass px-3 py-1.5 text-caption text-fg-muted sm:flex", fade(visible))}
           >
@@ -318,7 +324,7 @@ export function Player({
           end (its cards decide what's next), or while the party waits for someone: pressing it there would start
           everyone. Pausing is frequent, so it's quick and doesn't bounce. */}
       <AnimatePresence>
-        {paused && canPlay && !ended && !waitingForOthers && !blocked && !fatal && (
+        {!phone && paused && canPlay && !ended && !waitingForOthers && !blocked && !fatal && (
           <motion.button
             key="paused"
             // A big target for a pointer; keyboards and screen readers have Play in the controls.
@@ -330,7 +336,7 @@ export function Player({
             onClick={togglePlay}
             className={cx(
               "glass absolute top-1/2 left-1/2 grid size-24 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full text-[40px] text-fg",
-              panelOpen && "md:left-[calc((100%-384px)/2)]",
+              panelOpen && "wide:left-[calc((100%-384px)/2)]",
             )}
           >
             {/* Phosphor's triangle sits right of its box's centre already; this brings its weight to the middle. */}
@@ -338,6 +344,40 @@ export function Player({
           </motion.button>
         )}
       </AnimatePresence>
+
+      {phone && (
+        <>
+          <CenterControls
+            visible={visible}
+            panelOpen={panelOpen}
+            shown={!blocked && !fatal && !ended}
+            loading={loading}
+            paused={paused}
+            onPlay={togglePlay}
+            onSeek={(by) => seekTo((video?.currentTime ?? 0) + by)}
+          />
+          {!panelOpen && (
+            <>
+              <LevelSlider
+                kind="brightness"
+                value={touch.brightness}
+                shown={visible || touch.level?.kind === "brightness"}
+                onChange={(v) => touch.slide("brightness", v)}
+                onRelease={touch.letGo}
+              />
+              {canSetVolume() && (
+                <LevelSlider
+                  kind="volume"
+                  value={muted ? 0 : volume}
+                  shown={visible || touch.level?.kind === "volume"}
+                  onChange={(v) => touch.slide("volume", v)}
+                  onRelease={touch.letGo}
+                />
+              )}
+            </>
+          )}
+        </>
+      )}
 
       {/* Center: autoplay needs a tap, or the stream failed */}
       {blocked && !fatal && (
@@ -378,6 +418,7 @@ export function Player({
 
       <SkipStack
         visible={visible}
+        phone={phone}
         panelOpen={panelOpen}
         menuOpen={!!menu}
         receipt={skipped.receipt}
@@ -439,6 +480,7 @@ export function Player({
 
       <PlayerControls
         room={room}
+        phone={phone}
         video={video}
         visible={visible}
         panelOpen={panelOpen}
@@ -468,7 +510,7 @@ export function Player({
         onSources={onSources}
         onReact={(emoji) => void sendMessage({ token, roomId: room._id, kind: "reaction", body: emoji })}
       />
-      <ReactionLayer room={room} className={cx("right-8 bottom-40 h-64 w-24", panelOpen && "md:right-[408px]")} />
+      <ReactionLayer room={room} className={cx("right-8 bottom-40 h-64 w-24", panelOpen && "wide:right-[408px]")} />
     </div>
   );
 }
