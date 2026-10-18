@@ -1,8 +1,8 @@
-// The player on a phone: taps, double taps, swipes and drags on the picture, turning sideways, and the lock screen.
+// The player on a phone: taps, double taps, swipes and drags on the picture, and the lock screen.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { canFullscreen, isPhone, unlockOrientation } from "../../ui/fullscreen";
 import { episodeLabel } from "../../ui/format";
 import type { Media } from "../play";
+import { localPoint } from "./turn";
 
 /** How far one tap on a side of the picture seeks, the same as the buttons and the arrow keys. */
 const STEP = 10;
@@ -32,7 +32,7 @@ export const brightnessFilter = (level: number) =>
 
 /** iPhones fix a page's volume at full and leave it to the phone's buttons. */
 let settableVolume: boolean | undefined;
-function canSetVolume() {
+export function canSetVolume() {
   if (settableVolume === undefined) {
     const probe = document.createElement("audio");
     probe.volume = 0.5;
@@ -99,12 +99,12 @@ export function useTouchGestures({
     [],
   );
 
-  const adjust = (kind: TouchLevel["kind"], value: number, element: HTMLVideoElement) => {
+  const adjust = (kind: TouchLevel["kind"], value: number, element: HTMLVideoElement | null) => {
     if (kind === "brightness") {
       brightness = value;
       setLight(value);
     } else {
-      if (value > 0) element.muted = false;
+      if (value > 0 && element) element.muted = false;
       setVolume(value);
     }
     window.clearTimeout(levelTimer.current);
@@ -125,24 +125,26 @@ export function useTouchGestures({
     onPointerDown: (e: React.PointerEvent<HTMLElement>) => {
       touch.current = e.pointerType !== "mouse";
       if (!touch.current) return;
-      const rect = e.currentTarget.getBoundingClientRect();
-      const at = (e.clientX - rect.left) / rect.width;
+      // Measured across the picture as it's drawn, which on a phone held upright is turned on its side.
+      const p = localPoint(e, e.currentTarget);
+      const at = p.x / p.width;
       const zone = at < 1 / 3 ? "back" : at > 2 / 3 ? "forward" : "middle";
-      down.current = { x: e.clientX, y: e.clientY, wasVisible: visible, zone, height: rect.height };
+      down.current = { x: p.x, y: p.y, wasVisible: visible, zone, height: p.height };
     },
     onPointerMove: (e: React.PointerEvent<HTMLVideoElement>) => {
       const d = down.current;
       if (!d || e.pointerType === "mouse" || d.zone === "middle") return;
+      const p = localPoint(e, e.currentTarget);
       if (!d.drag) {
-        const dy = e.clientY - d.y;
-        if (Math.abs(dy) < DRAG_PX || Math.abs(dy) < Math.abs(e.clientX - d.x) * 1.5) return;
+        const dy = p.y - d.y;
+        if (Math.abs(dy) < DRAG_PX || Math.abs(dy) < Math.abs(p.x - d.x) * 1.5) return;
         const kind = d.zone === "back" ? "brightness" : "volume";
         if (kind === "volume" && !canSetVolume()) return;
         // Measured from here, so the level doesn't jump by the distance it took to tell a drag from a tap.
-        d.drag = { kind, from: kind === "brightness" ? brightness : e.currentTarget.muted ? 0 : volume, y: e.clientY };
+        d.drag = { kind, from: kind === "brightness" ? brightness : e.currentTarget.muted ? 0 : volume, y: p.y };
         window.clearTimeout(tapTimer.current);
       }
-      adjust(d.drag.kind, clamp01(d.drag.from + (d.drag.y - e.clientY) / (d.height * FULL_DRAG)), e.currentTarget);
+      adjust(d.drag.kind, clamp01(d.drag.from + (d.drag.y - p.y) / (d.height * FULL_DRAG)), e.currentTarget);
     },
     onPointerUp: (e: React.PointerEvent<HTMLElement>) => {
       const d = down.current;
@@ -152,8 +154,9 @@ export function useTouchGestures({
         levelTimer.current = window.setTimeout(() => setLevel(null), LEVEL_LINGER_MS);
         return;
       }
-      const dx = e.clientX - d.x;
-      const dy = e.clientY - d.y;
+      const p = localPoint(e, e.currentTarget);
+      const dx = p.x - d.x;
+      const dy = p.y - d.y;
       // A swipe that's mostly up or down: up goes full screen, down comes out of it.
       if (Math.abs(dy) > 60 && Math.abs(dy) > Math.abs(dx) * 2) {
         if (dy < 0 !== fullscreen) toggleFullscreen();
@@ -184,59 +187,14 @@ export function useTouchGestures({
     },
   };
 
-  return { handlers, seek, level, brightness: light, touching: useCallback(() => touch.current, []) };
-}
+  /** The sliders at the sides set the same levels: one while a finger holds it, and it lingers once let go. */
+  const slide = (kind: TouchLevel["kind"], value: number) => adjust(kind, clamp01(value), video);
+  const letGo = () => {
+    window.clearTimeout(levelTimer.current);
+    levelTimer.current = window.setTimeout(() => setLevel(null), LEVEL_LINGER_MS);
+  };
 
-/**
- * Full screen came from turning the phone, so turning it back leaves. It outlives one episode's player, as full
- * screen does.
- */
-let turned = false;
-
-/**
- * A phone turned sideways while something plays goes full screen, and turned back it comes out, as YouTube does.
- * Full screen from the button turns the phone sideways and holds it there (toggleFullscreen's `landscape`), so
- * turning it back doesn't throw you out. Browsers that only allow full screen from a tap refuse the turn quietly;
- * the button still works there.
- */
-export function useAutoRotate(playing: boolean) {
-  useEffect(() => {
-    if (!canFullscreen() || !isPhone() || !screen.orientation) return;
-    const onTurn = () => {
-      const sideways = screen.orientation.type.startsWith("landscape");
-      if (sideways && playing && !document.fullscreenElement) {
-        void document.documentElement
-          .requestFullscreen({ navigationUI: "hide" })
-          .then(() => (turned = true))
-          .catch(() => {});
-      } else if (!sideways && turned && document.fullscreenElement) {
-        turned = false;
-        void document.exitFullscreen().catch(() => {});
-      }
-    };
-    screen.orientation.addEventListener("change", onTurn);
-    return () => screen.orientation.removeEventListener("change", onTurn);
-  }, [playing]);
-}
-
-/**
- * Leaving full screen or the room lets the phone turn freely again. It belongs to the room, not the player: the
- * player is rebuilt for every episode, and the next one has to start as sideways as the last one ended.
- */
-export function useReleaseOrientation() {
-  useEffect(() => {
-    const onChange = () => {
-      if (document.fullscreenElement) return;
-      turned = false;
-      unlockOrientation();
-    };
-    document.addEventListener("fullscreenchange", onChange);
-    return () => {
-      document.removeEventListener("fullscreenchange", onChange);
-      turned = false;
-      unlockOrientation();
-    };
-  }, []);
+  return { handlers, seek, level, brightness: light, slide, letGo, touching: useCallback(() => touch.current, []) };
 }
 
 /**

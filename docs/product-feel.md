@@ -52,6 +52,12 @@ autoplay or forced pacing. Everyday Library tabs and charts stay quiet.
   every streaming app: a tap shows or hides the controls, a double tap on a side skips 10 seconds, holding and
   dragging the left side sets brightness and the right side volume, swiping up the middle goes full screen and turns
   the phone sideways, and it stays sideways from one episode to the next.
+- A phone only plays sideways. Play goes full screen and turns the phone where the browser can (Android); held
+  upright anyway (an iPhone, or auto-rotate off), the room is drawn turned on its side. Its controls sit as YouTube's
+  and Nuvio's do: Back, the title and the buttons across the top, back 10 / play / forward 10 over the middle of the
+  picture, brightness and volume as sliders at the left and right edges, and only the timeline along the bottom. A
+  page can't reach the phone's backlight or volume: brightness dims or lifts the picture, volume is the player's own,
+  and an iPhone has no volume slider.
 - On a phone held upright, a row shows three posters and a sliver of the fourth, as Netflix does, and a search shows
   three across. A long press on a poster opens its peek (Play, Details, Plan to watch, Rate): the actions a mouse
   finds by hovering, which touch otherwise had only on the title page. A tap still opens the title.

@@ -1,5 +1,6 @@
-// A show in full screen on a phone, then the next episode: it stays full screen and held sideways. The player is
-// rebuilt for every episode, and once took the landscape lock with it, so a phone with auto-rotate off went upright.
+// A show on a phone: Play goes full screen and sideways, then the next episode stays full screen and held sideways.
+// The player is rebuilt for every episode, and once took the landscape lock with it, so a phone with auto-rotate off
+// went upright. Leaving the room leaves the full screen Play went into.
 // Runs on the QA app (`npm run qa -- up`) after `node scripts/e2e-player-touch.ts`, which makes the test video.
 // Usage: node scripts/e2e-next-fullscreen.ts
 import { existsSync, readFileSync } from "node:fs";
@@ -64,10 +65,8 @@ const episode = async () => /S\d+ E\d+/.exec(await page.locator("body").innerTex
 await playing();
 const first = await episode();
 
-await page.keyboard.press("f");
-await page.waitForTimeout(500);
 const entered = await page.evaluate(() => (window as unknown as { calls: string[] }).calls.splice(0));
-check("full screen turns the phone sideways", entered.includes("fullscreen") && entered.includes("lock landscape"), entered.join(", "));
+check("Play goes full screen and turns the phone sideways", entered.includes("fullscreen") && entered.includes("lock landscape"), entered.join(", "));
 
 await page.keyboard.press("Shift+N");
 await page.waitForFunction((was) => !document.body.innerText.includes(was!), first, { timeout: 60_000 });
@@ -82,7 +81,7 @@ await page.screenshot({ path: `${out}/next-episode.png` });
 await page.getByRole("button", { name: "Back", exact: true }).click({ force: true });
 await page.waitForURL((url) => !url.pathname.startsWith("/watch/"));
 const left = await page.evaluate(() => (window as unknown as { calls: string[] }).calls.splice(0));
-check("leaving the player lets the phone turn again", left.includes("unlock"), left.join(", ") || "nothing asked");
+check("leaving the player lets the phone turn again and leaves full screen", left.includes("unlock") && left.includes("exit"), left.join(", ") || "nothing asked");
 
 await browser.close();
 finish();

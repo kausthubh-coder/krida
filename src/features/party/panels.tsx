@@ -17,7 +17,7 @@ import { Invites } from "./invitePanel";
 import { NextRow } from "./lobby";
 
 /** Both side panels share one width, so the player makes room for them the same way. */
-export const PANEL_WIDTH = "md:w-[372px]";
+export const PANEL_WIDTH = "wide:w-[372px]";
 
 /** Header buttons: 32px for a mouse, 44px under a finger. */
 export const HEADER_ICON = "text-fg-muted pointer-coarse:size-11";
@@ -109,7 +109,7 @@ export function SidePanel({ label, onClose, children }: { label: string; onClose
       className={cx(
         "absolute inset-x-3 bottom-[calc(12px+env(safe-area-inset-bottom))] z-20 flex max-h-[80dvh] flex-col overflow-hidden rounded-sheet glass-thick",
         // The same pane, width and margin as the Party panel beside the app (Dock.tsx).
-        "h-[70dvh] md:inset-y-3 md:right-3 md:left-auto md:h-auto md:max-h-none",
+        "h-[70dvh] wide:inset-y-3 wide:right-3 wide:left-auto wide:h-auto wide:max-h-none",
         PANEL_WIDTH,
       )}
     >

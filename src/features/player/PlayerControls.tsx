@@ -31,6 +31,8 @@ type Next = Extract<UpNext, { kind: "next" | "episode" }>;
 
 export function PlayerControls(props: {
   room: RoomData;
+  /** A phone lays the controls out as YouTube does: see the end, and phone.tsx. */
+  phone: boolean;
   video: HTMLVideoElement | null;
   visible: boolean;
   panelOpen: boolean;
@@ -60,7 +62,7 @@ export function PlayerControls(props: {
   onSources: () => void;
   onReact: (emoji: string) => void;
 }) {
-  const { room, video, visible, panelOpen, paused, duration, marks, preview, volume, muted, fullscreen, menu, setMenu, closeMenu, nextUp, episodesOpen, partyButton, audio, setAudio, subtitles, automatic, togglePlay, seekTo, setVolume, toggleFullscreen, playNext, onEpisodes, onSources, onReact } = props;
+  const { room, phone, video, visible, panelOpen, paused, duration, marks, preview, volume, muted, fullscreen, menu, setMenu, closeMenu, nextUp, episodesOpen, partyButton, audio, setAudio, subtitles, automatic, togglePlay, seekTo, setVolume, toggleFullscreen, playNext, onEpisodes, onSources, onReact } = props;
   const m = room.media!;
   const stream = room.stream!;
   const isSeries = m.type === "series";
@@ -104,12 +106,205 @@ export function PlayerControls(props: {
     </MenuRow>
   ));
 
+  // Menus open beside the capsule, not inside it: glass inside glass can't see the picture.
+  const menus = (
+    <div className="relative ml-auto">
+      <div className={cx(CAPSULE, "pointer-events-auto", fade(visible))}>
+        {room.kind === "party" && (
+          // Narrow players react from the Party panel, which has the same board.
+          <IconButton
+            label="React (R)"
+            aria-haspopup="dialog"
+            aria-expanded={menu === "react"}
+            onClick={() => setMenu(menu === "react" ? null : "react")}
+            className={cx(capOpen(menu === "react"), "@max-xl:hidden")}
+          >
+            <SmileyIcon weight={menu === "react" ? "fill" : "regular"} />
+          </IconButton>
+        )}
+        {nextUp && (
+          // Narrower, the up-next card offers it.
+          <IconButton label={`Play next: ${mediaLabel(nextUp.media)}`} onClick={playNext} className={cx(CAP, "@max-2xl:hidden")}>
+            <SkipForwardIcon />
+          </IconButton>
+        )}
+        {isSeries && (
+          <IconButton
+            label="Episodes (E)"
+            aria-pressed={episodesOpen}
+            onClick={() => {
+              setMenu(null);
+              onEpisodes();
+            }}
+            className={cx(capOpen(episodesOpen), "@max-2xl:hidden")}
+          >
+            <ListNumbersIcon weight={episodesOpen ? "fill" : "regular"} />
+          </IconButton>
+        )}
+        <IconButton
+          label="Automatic (A)"
+          aria-haspopup="dialog"
+          aria-expanded={menu === "auto"}
+          onClick={() => setMenu(menu === "auto" ? null : "auto")}
+          className={cx(capOpen(menu === "auto"), "@max-xl:hidden")}
+        >
+          <FastForwardIcon />
+        </IconButton>
+        <IconButton
+          label="Subtitles (C)"
+          aria-haspopup="dialog"
+          aria-expanded={menu === "subs"}
+          onClick={() => setMenu(menu === "subs" ? null : "subs")}
+          className={capOpen(menu === "subs")}
+        >
+          <ClosedCaptioningIcon weight={subtitles.subId ? "fill" : "regular"} />
+        </IconButton>
+        {manyAudios && (
+          <IconButton
+            label="Audio language"
+            aria-haspopup="dialog"
+            aria-expanded={menu === "audio"}
+            onClick={() => setMenu(menu === "audio" ? null : "audio")}
+            className={cx(capOpen(menu === "audio"), fold.folded)}
+          >
+            <TranslateIcon />
+          </IconButton>
+        )}
+        <IconButton label="Change source" onClick={onSources} className={cx(CAP, fold.folded)}>
+          <FilmStripIcon />
+        </IconButton>
+        <IconButton
+          label="More"
+          aria-haspopup="dialog"
+          aria-expanded={menu === "more"}
+          onClick={() => setMenu(menu === "more" ? null : "more")}
+          className={cx(capOpen(menu === "more"), fold.more)}
+        >
+          <DotsThreeIcon weight="bold" />
+        </IconButton>
+        {partyButton}
+        <IconButton label={fullscreen ? "Exit full screen (F)" : "Full screen (F)"} onClick={toggleFullscreen} className={CAP}>
+          {fullscreen ? <CornersInIcon /> : <CornersOutIcon />}
+        </IconButton>
+      </div>
+      {menu === "react" && (
+        <Popover below={phone} title="React" onClose={closeMenu}>
+          <ReactionPicker onReact={onReact} />
+        </Popover>
+      )}
+      {menu === "auto" && (
+        <Popover below={phone} title="Automatic" onClose={closeMenu}>
+          {autoRows}
+        </Popover>
+      )}
+      {menu === "subs" && (
+        <Popover below={phone} title="Subtitles" onClose={closeMenu}>
+          <SubtitleMenu
+            options={subtitles.subs}
+            current={subtitles.subId ?? null}
+            error={subtitles.subError}
+            offset={subtitles.subOffset}
+            onOffset={subtitles.setSubOffset}
+            onPick={(id) => subtitles.setSubPick(id)}
+          />
+        </Popover>
+      )}
+      {menu === "audio" && (
+        <Popover below={phone} title="Audio language" onClose={closeMenu}>
+          {audioRows}
+        </Popover>
+      )}
+      {menu === "more" && (
+        // What the capsule had no room for: its settings, then its actions.
+        <Popover below={phone} title="More" showTitle={false} onClose={closeMenu}>
+          <div className="@xl:hidden">
+            <MenuLabel>Automatic</MenuLabel>
+            {autoRows}
+          </div>
+          {manyAudios && (
+            <>
+              <MenuLabel>Audio language</MenuLabel>
+              {audioRows}
+            </>
+          )}
+          <div className="mt-1 border-t border-line pt-1">
+            {isSeries && (
+              <button
+                onClick={() => {
+                  setMenu(null);
+                  onEpisodes();
+                }}
+                className="flex min-h-10 w-full items-center gap-3 rounded-control px-3 py-2 text-left text-body text-fg-muted hover:bg-white/8 hover:text-fg pointer-coarse:min-h-11 @2xl:hidden"
+              >
+                <ListNumbersIcon className="size-4 shrink-0" />
+                Episodes
+              </button>
+            )}
+            <button
+              onClick={() => {
+                setMenu(null);
+                onSources();
+              }}
+              className="flex min-h-10 w-full items-center gap-3 rounded-control px-3 py-2 text-left text-body text-fg-muted hover:bg-white/8 hover:text-fg pointer-coarse:min-h-11"
+            >
+              <FilmStripIcon className="size-4 shrink-0" />
+              Change source
+            </button>
+          </div>
+        </Popover>
+      )}
+    </div>
+  );
+
+  const timeline = (
+    <Timeline
+      video={video}
+      duration={duration}
+      marks={marks}
+      preview={preview}
+      onSeek={seekTo}
+      className={cx("pointer-events-auto [text-shadow:0_1px_2px_oklch(0_0_0/0.6)]", fade(visible))}
+    />
+  );
+
+  // A phone, as YouTube and Nuvio lay it out: the title and the buttons across the top (Back is the player's, at
+  // the left of the same row), play and ±10 over the picture (phone.tsx), and only the timeline along the bottom.
+  if (phone)
+    return (
+      <>
+        <div
+          className={cx(
+            "pointer-events-none absolute top-(--safe-top) right-(--safe-right) left-(--safe-left) flex items-center gap-3 p-4 pl-[72px] @container",
+            panelOpen && "wide:pr-[408px]",
+          )}
+        >
+          <div className={cx("min-w-0 flex-1 [text-shadow:0_1px_2px_oklch(0_0_0/0.6)]", fade(visible))}>
+            <p className="truncate text-body font-medium">{m.name}</p>
+            {m.season !== undefined && (
+              <p className="truncate text-caption text-fg-muted">
+                {[episodeLabel(m.season, m.episode), m.episodeTitle].filter(Boolean).join(" · ")}
+              </p>
+            )}
+          </div>
+          {menus}
+        </div>
+        <div
+          className={cx(
+            "pointer-events-none absolute right-(--safe-right) bottom-(--safe-bottom) left-(--safe-left) px-4 pb-2",
+            panelOpen && "wide:pr-[408px]",
+          )}
+        >
+          {timeline}
+        </div>
+      </>
+    );
+
   return (
     // Each piece fades itself (see `fade`); this wrapper only lets taps through to the video.
     <div
       className={cx(
-        "pointer-events-none absolute right-[env(safe-area-inset-right)] bottom-[env(safe-area-inset-bottom)] left-[env(safe-area-inset-left)] flex flex-col gap-2 px-3 pb-4 transition-[padding] duration-200 @container sm:px-4 md:px-6 md:pb-6",
-        panelOpen && "md:pr-[408px]",
+        "pointer-events-none absolute right-(--safe-right) bottom-(--safe-bottom) left-(--safe-left) flex flex-col gap-2 px-3 pb-4 transition-[padding] duration-200 @container sm:px-4 wide:px-6 wide:pb-6",
+        panelOpen && "wide:pr-[408px]",
       )}
     >
       {/* Like a cinema: the title's logo and the episode, a thin timeline with the time at each end, then two small
@@ -123,14 +318,7 @@ export function PlayerControls(props: {
           </p>
         )}
       </div>
-      <Timeline
-        video={video}
-        duration={duration}
-        marks={marks}
-        preview={preview}
-        onSeek={seekTo}
-        className={cx("pointer-events-auto [text-shadow:0_1px_2px_oklch(0_0_0/0.6)]", fade(visible))}
-      />
+      {timeline}
       {/*
         What shows depends on the room the controls get (a container query), so they fit beside the Party panel
         too. Every button is 44px and both capsules are 52px tall:
@@ -139,6 +327,7 @@ export function PlayerControls(props: {
           Audio and Source
         - from 672px: Next and Episodes too, at most 272 + 8 + 360. A show with several audio tracks keeps
           Audio and Source in More up to 768px, then shows everything: 272 + 8 + 404
+        A phone lays them out on its own, above.
       */}
       <div className="flex items-center gap-2">
         <div className={cx(CAPSULE, "pointer-events-auto", fade(visible))}>
@@ -161,153 +350,7 @@ export function PlayerControls(props: {
             buttonClassName={CAP}
           />
         </div>
-        {/* Menus open beside the capsule, not inside it: glass inside glass can't see the picture. */}
-        <div className="relative ml-auto">
-          <div className={cx(CAPSULE, "pointer-events-auto", fade(visible))}>
-            {room.kind === "party" && (
-              // Narrow players react from the Party panel, which has the same board.
-              <IconButton
-                label="React (R)"
-                aria-haspopup="dialog"
-                aria-expanded={menu === "react"}
-                onClick={() => setMenu(menu === "react" ? null : "react")}
-                className={cx(capOpen(menu === "react"), "@max-xl:hidden")}
-              >
-                <SmileyIcon weight={menu === "react" ? "fill" : "regular"} />
-              </IconButton>
-            )}
-            {nextUp && (
-              // Narrower, the up-next card offers it.
-              <IconButton label={`Play next: ${mediaLabel(nextUp.media)}`} onClick={playNext} className={cx(CAP, "@max-2xl:hidden")}>
-                <SkipForwardIcon />
-              </IconButton>
-            )}
-            {isSeries && (
-              <IconButton
-                label="Episodes (E)"
-                aria-pressed={episodesOpen}
-                onClick={() => {
-                  setMenu(null);
-                  onEpisodes();
-                }}
-                className={cx(capOpen(episodesOpen), "@max-2xl:hidden")}
-              >
-                <ListNumbersIcon weight={episodesOpen ? "fill" : "regular"} />
-              </IconButton>
-            )}
-            <IconButton
-              label="Automatic (A)"
-              aria-haspopup="dialog"
-              aria-expanded={menu === "auto"}
-              onClick={() => setMenu(menu === "auto" ? null : "auto")}
-              className={cx(capOpen(menu === "auto"), "@max-xl:hidden")}
-            >
-              <FastForwardIcon />
-            </IconButton>
-            <IconButton
-              label="Subtitles (C)"
-              aria-haspopup="dialog"
-              aria-expanded={menu === "subs"}
-              onClick={() => setMenu(menu === "subs" ? null : "subs")}
-              className={capOpen(menu === "subs")}
-            >
-              <ClosedCaptioningIcon weight={subtitles.subId ? "fill" : "regular"} />
-            </IconButton>
-            {manyAudios && (
-              <IconButton
-                label="Audio language"
-                aria-haspopup="dialog"
-                aria-expanded={menu === "audio"}
-                onClick={() => setMenu(menu === "audio" ? null : "audio")}
-                className={cx(capOpen(menu === "audio"), fold.folded)}
-              >
-                <TranslateIcon />
-              </IconButton>
-            )}
-            <IconButton label="Change source" onClick={onSources} className={cx(CAP, fold.folded)}>
-              <FilmStripIcon />
-            </IconButton>
-            <IconButton
-              label="More"
-              aria-haspopup="dialog"
-              aria-expanded={menu === "more"}
-              onClick={() => setMenu(menu === "more" ? null : "more")}
-              className={cx(capOpen(menu === "more"), fold.more)}
-            >
-              <DotsThreeIcon weight="bold" />
-            </IconButton>
-            {partyButton}
-            <IconButton label={fullscreen ? "Exit full screen (F)" : "Full screen (F)"} onClick={toggleFullscreen} className={CAP}>
-              {fullscreen ? <CornersInIcon /> : <CornersOutIcon />}
-            </IconButton>
-          </div>
-          {menu === "react" && (
-            <Popover title="React" onClose={closeMenu}>
-              <ReactionPicker onReact={onReact} />
-            </Popover>
-          )}
-          {menu === "auto" && (
-            <Popover title="Automatic" onClose={closeMenu}>
-              {autoRows}
-            </Popover>
-          )}
-          {menu === "subs" && (
-            <Popover title="Subtitles" onClose={closeMenu}>
-              <SubtitleMenu
-                options={subtitles.subs}
-                current={subtitles.subId ?? null}
-                error={subtitles.subError}
-                offset={subtitles.subOffset}
-                onOffset={subtitles.setSubOffset}
-                onPick={(id) => subtitles.setSubPick(id)}
-              />
-            </Popover>
-          )}
-          {menu === "audio" && (
-            <Popover title="Audio language" onClose={closeMenu}>
-              {audioRows}
-            </Popover>
-          )}
-          {menu === "more" && (
-            // What the capsule had no room for: its settings, then its actions.
-            <Popover title="More" showTitle={false} onClose={closeMenu}>
-              <div className="@xl:hidden">
-                <MenuLabel>Automatic</MenuLabel>
-                {autoRows}
-              </div>
-              {manyAudios && (
-                <>
-                  <MenuLabel>Audio language</MenuLabel>
-                  {audioRows}
-                </>
-              )}
-              <div className="mt-1 border-t border-line pt-1">
-                {isSeries && (
-                  <button
-                    onClick={() => {
-                      setMenu(null);
-                      onEpisodes();
-                    }}
-                    className="flex min-h-10 w-full items-center gap-3 rounded-control px-3 py-2 text-left text-body text-fg-muted hover:bg-white/8 hover:text-fg pointer-coarse:min-h-11 @2xl:hidden"
-                  >
-                    <ListNumbersIcon className="size-4 shrink-0" />
-                    Episodes
-                  </button>
-                )}
-                <button
-                  onClick={() => {
-                    setMenu(null);
-                    onSources();
-                  }}
-                  className="flex min-h-10 w-full items-center gap-3 rounded-control px-3 py-2 text-left text-body text-fg-muted hover:bg-white/8 hover:text-fg pointer-coarse:min-h-11"
-                >
-                  <FilmStripIcon className="size-4 shrink-0" />
-                  Change source
-                </button>
-              </div>
-            </Popover>
-          )}
-        </div>
+        {menus}
       </div>
     </div>
   );
