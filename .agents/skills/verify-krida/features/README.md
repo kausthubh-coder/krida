@@ -33,3 +33,9 @@ capture the end state it names. A proof through one convenient entry point is in
 | Watch party | [party.md](party.md) | `party-invite`, `party-host`, `party-guest-chat` |
 | Android app (insets, sideways, Back) | [android.md](android.md) | none; `scripts/e2e-android.ts` on an emulator |
 | Krida for Windows | [desktop.md](desktop.md) | none; `scripts/e2e-desktop.ts` on Windows |
+
+## Old bugs
+
+`node scripts/e2e-old-bugs.ts` puts the app through five bugs that came back once (search, the player, the party, in
+Chromium, WebKit and Firefox). Run it after changing search, the player's menus or the party, and pass shas to run
+only some sections. The two phone player bugs are checks in `e2e-player-touch` and `e2e-next-fullscreen`.
