@@ -86,9 +86,10 @@ rerun it if you're unsure.
 - Backend on dev: `npx convex dev` (writes `.env.local`); push once with `npx convex dev --once --typecheck enable`
   Every worktree shares dev, so a push replaces the functions another branch pushed. Push only for backend changes.
 - Doctor: `npm run doctor` (deps match the lockfile, `.env.local` points at dev, `/api` keys, port, a browser, how
-  far behind `origin/main`). Run it first in a new worktree and whenever anything looks off; `-- --fix` copies a
+  far behind `origin/main`, this worktree's own backend and the `.claude/skills` link). Run it first in a new worktree and whenever anything looks off; `-- --fix` copies a
   missing `.env.local` from the main checkout.
-- Dev: `PORT=5174 npm run dev` (port from `PORT`, default 5173, fails if taken).
+- Dev: `npm run dev` serves this checkout on the port `npm run setup` picked for it (in `.krida.local/worktree.json`);
+  `PORT=…` overrides it.
 - QA app: `npm run qa -- up` runs this checkout on a throwaway local Convex backend with two seeded QA profiles and
   prints the URL; `npm run qa -- down` stops it. Scripts in `scripts/` find it through `.qa/session.json`.
 - Regression gate: `npm run regress` walks every screen on `HEAD` and on your working tree and fails if anything a
@@ -108,7 +109,8 @@ rerun it if you're unsure.
 - Playback, Simkl and anything else needing provider keys can't run on the local backend: make a disposable QA
   profile on dev (`npx convex run profiles:add`, name like `Ratings-QA-x`), run the matching script from `scripts/`,
   then remove the profile. `docs/e2e-scripts.md` lists the scripts.
-- For UI changes, take a screenshot of the result. For speed changes, compare with a `main` build using `scripts/perf.mjs`.
+- For UI changes, take a screenshot of the result. For speed changes, compare with a `main` build using `scripts/perf.mjs`
+  (it needs `npx vite build` first and `KRIDA_QA_TOKEN` from a disposable `Perf-QA` dev profile).
 - Tests assert exact results. Never edit or delete a test to make it pass; if the test is wrong, say so and why.
 - A skipped check is not a pass. Report what you ran, what you saw and what you did not check.
 
@@ -138,6 +140,7 @@ Most rules fail a check when broken. The rest are judgment, so they're written h
 | Only the Simkl outbox (`convex/lib/simklOutbox.ts`) builds a request that removes Simkl history | `scripts/check-boundaries.ts` |
 | At most 12 endpoints in `api/` (Vercel's free plan deploys no more; a 13th fails the deploy) | `scripts/check-boundaries.ts` |
 | Colors come from the tokens in `src/styles.css`; the brand has no hue | `scripts/check-colors.ts` |
+| Every path a doc names exists; `docs/architecture.md` names every code folder and feature | `scripts/check-docs.ts` |
 | Tests assert exact values | oxlint jest rules on `tests/` (no `toBeDefined`, `toBeTruthy`, bare `toThrow()`…) |
 | What people see doesn't change unless you meant it to | `npm run regress` |
 | Functions that wipe data refuse production | `convex/lib/deployment.ts` and its tests |

@@ -13,7 +13,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "check": "npm ci && npm run check:ci",
-    "check:ci": "npm run build && npm run typecheck && npm run lint && npm test && node scripts/vercel-build.test.mjs && node scripts/delete-convex-preview.test.mjs && node scripts/check-merge-integration.mjs && node scripts/check-boundaries.ts && node scripts/check-colors.ts",
+    "check:ci": "npm run build && npm run typecheck && npm run lint && npm test && node scripts/vercel-build.test.mjs && node scripts/delete-convex-preview.test.mjs && node scripts/check-merge-integration.mjs && node scripts/check-boundaries.ts && node scripts/check-colors.ts && node scripts/check-docs.ts",
     "doctor": "node scripts/doctor.mjs",
     "regress": "node scripts/regress/run.ts",
     "qa": "node scripts/qa.ts"
