@@ -1,3 +1,5 @@
+import { STORAGE } from "./storageKeys";
+
 /**
  * Which Convex backend this tab talks to. Branch previews get their own backend with throwaway
  * profiles; to try a change on your real account, a preview can switch to production instead. That
@@ -5,7 +7,7 @@
  * is saved for real. Production and local builds always use their own backend.
  */
 const PRODUCTION = "https://marvelous-hare-564.convex.cloud";
-const KEY = "krida.backend";
+const KEY = STORAGE.backend;
 
 export const isPreviewBuild = import.meta.env.VITE_KRIDA_PREVIEW === "true";
 

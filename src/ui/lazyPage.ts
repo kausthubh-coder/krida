@@ -1,4 +1,5 @@
 import { lazy, type ComponentType } from "react";
+import { STORAGE } from "../data/storageKeys";
 
 /**
  * A page whose code isn't part of the first load, so Home draws sooner. It downloads once the browser is idle
@@ -28,7 +29,7 @@ function afterStartup(run: () => void) {
  * outage can't loop.
  */
 export function reloadOntoNewBuild(error: unknown): Promise<never> {
-  const key = "krida:reloaded-for-build";
+  const key = STORAGE.reloadedForBuild;
   if (Date.now() - Number(sessionStorage.getItem(key) ?? 0) < 60_000) throw error;
   sessionStorage.setItem(key, String(Date.now()));
   location.reload();

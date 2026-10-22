@@ -14,6 +14,7 @@ import { useUnread } from "./chat";
 import { StartPartySheet } from "./together";
 import { cx } from "../../ui/ui";
 import { DockTip } from "../../ui/dockTip";
+import { STORAGE } from "../../data/storageKeys";
 
 type Ctx = {
   openStartParty: (media?: Media, startAt?: number) => void;
@@ -23,7 +24,7 @@ type Ctx = {
 const PartyUIContext = createContext<Ctx | null>(null);
 
 // The panel stays as you left it across a refresh.
-const PANEL_KEY = "krida.partyPanel";
+const PANEL_KEY = STORAGE.partyPanel;
 
 /** Owns the "Start a watch party" sheet and the Party panel, so any part of the app can open them. */
 export function PartyUIProvider({ children }: { children: ReactNode }) {

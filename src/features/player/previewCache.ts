@@ -1,8 +1,9 @@
 // The timeline's pictures, kept on this device per file as small JPEGs (about 10 KB each), so a film watched before
 // has them from its first second and asks for nothing. A film at one picture every 10 s is about 12 MB, an episode
 // about 3 MB; the 20 files used last are kept.
+import { STORAGE } from "../../data/storageKeys";
 
-const DB = "krida-previews";
+const DB = STORAGE.previewDatabase;
 const KEEP_FILES = 20;
 
 let opening: Promise<IDBDatabase | null> | null = null;
