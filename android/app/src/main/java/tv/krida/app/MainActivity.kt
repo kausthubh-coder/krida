@@ -110,7 +110,7 @@ class MainActivity : ComponentActivity() {
         setContentView(root)
 
         // The page runs edge to edge, under the status bar, the navigation bar and a camera cutout, and keeps its
-        // content clear of them itself from the sizes it's given here (src/ui/android.ts sets --android-inset-*).
+        // content clear of them itself from the sizes it's given here (src/platform/android.ts sets --android-inset-*).
         // WebView's own env(safe-area-inset-*) is 0 on some versions and the real sizes on others, so the page is
         // told once, by the app. Only the keyboard shrinks the page, so a field stays above it.
         ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->

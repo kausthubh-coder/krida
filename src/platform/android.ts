@@ -7,7 +7,35 @@ export type Haptic = "tick" | "detent" | "press" | "confirm" | "reject";
 
 type Insets = { top: number; right: number; bottom: number; left: number };
 
+/**
+ * Every method `Bridge.kt` gives the page, with the app version that added it. Installed APKs keep calling the live
+ * site, so none is ever removed or renamed.
+ */
+export const ANDROID_METHODS = {
+  version: "1.0",
+  insets: "1.1",
+  haptic: "1.0",
+  getBrightness: "1.0",
+  setBrightness: "1.0",
+  resetBrightness: "1.0",
+  getVolume: "1.0",
+  setVolume: "1.0",
+  setPlayer: "1.0",
+  setPlaying: "1.0",
+  setVideoSize: "1.0",
+  setOrientation: "1.0",
+  canPictureInPicture: "1.0",
+  enterPictureInPicture: "1.0",
+} as const satisfies Record<keyof Bridge, string>;
+
+/** The `type` of every `krida-android` event `MainActivity.emit` sends. */
+export const ANDROID_EVENTS = { insets: true, volume: true, pip: true, media: true } as const satisfies Record<AndroidEvent["type"], true>;
+export const ANDROID_EVENT = "krida-android";
+/** What the page sets on `window` for the app to call. */
+export const ANDROID_PAGE_HOOKS = ["kridaBack"] as const;
+
 type Bridge = {
+  version(): string;
   /** JSON Insets, in CSS pixels. Missing in app 1.0, which kept the page clear of the bars with margins instead. */
   insets?(): string;
   haptic(kind: Haptic): void;
@@ -36,8 +64,8 @@ export type AndroidEvent =
 
 export function onAndroid(listener: (event: AndroidEvent) => void) {
   const handle = (e: Event) => listener((e as CustomEvent<AndroidEvent>).detail);
-  window.addEventListener("krida-android", handle);
-  return () => window.removeEventListener("krida-android", handle);
+  window.addEventListener(ANDROID_EVENT, handle);
+  return () => window.removeEventListener(ANDROID_EVENT, handle);
 }
 
 /**
@@ -48,7 +76,7 @@ export function startAndroid() {
   if (!android) return;
   if (android.insets) setInsets(JSON.parse(android.insets()) as Insets);
   onAndroid((e) => e.type === "insets" && setInsets(e));
-  (window as { kridaBack?: () => boolean }).kridaBack = back;
+  (window as { [hook in (typeof ANDROID_PAGE_HOOKS)[number]]?: () => boolean }).kridaBack = back;
 }
 
 function setInsets(insets: Insets) {

@@ -21,7 +21,7 @@ measures both.
   `mpv_load`, `mpv_seek`, `mpv_set` (an allowlist of properties) and `mpv_stop`, and hears `mpv` events. A job object
   ends mpv with the app. The site is remote, so `capabilities/default.json` lists the origins allowed to call these and
   `build.rs` declares them.
-- **The site's side**: `src/data/desktop.ts` tells the app from a browser. In the player,
+- **The site's side**: `src/platform/desktop.ts` tells the app from a browser. In the player,
   `src/features/player/desktop.ts` has `MpvVideo`, which stands in for the `<video>` element with the properties and
   events party sync, skips and the controls use, and `useDesktopStream`, which gets the file's link from
   `desktop:fileLink` and makes the page see-through while mpv plays (`html[data-desktop-video]` in `src/styles.css`,

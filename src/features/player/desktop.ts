@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import { useAction } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
-import { desktopApp, desktopAtLeast, type DesktopApp } from "../../data/desktop";
+import { desktopApp, desktopAtLeast, type DesktopApp } from "../../platform/desktop";
 import { cropOf, LIT_LEVEL, look, NOTHING_SEEN, type Finding, type FrameLight } from "./bars";
 import type { Fit } from "./touch";
 

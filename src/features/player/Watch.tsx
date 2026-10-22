@@ -12,7 +12,6 @@ import { episodeLabel } from "../../ui/format";
 import { errorMessage, type Media, SourcesSheet } from "../play";
 import { playReady } from "../../ui/sound";
 import { ButtonLink, cx, IconButton, Spinner } from "../../ui/ui";
-import { desktopApp } from "../../data/desktop";
 import { usePartyPanel, SwitchPrompt, EpisodesPanel, PartyButton, PartyPanel, useUpNext, ArrivalBanner, useEventToasts, useJoinMoments, useReactionSounds, ONLINE_MS, useServerNow, type RoomData } from "../party";
 import { Preparing } from "./Preparing";
 import { Player } from "./Player";
@@ -21,6 +20,7 @@ import { useSideways } from "../../ui/sideways";
 import { enterPlayerLandscape } from "../../ui/fullscreen";
 import { useAndroidWatching } from "./androidPlayer";
 import { canGoBack } from "../../ui/history";
+import { can } from "../../platform/can";
 
 export function Watch() {
   const { roomId } = useParams<{ roomId: string }>();
@@ -163,7 +163,7 @@ function Room({ room }: { room: RoomData }) {
       className={cx(
         "fixed overflow-hidden text-fg",
         // In the app, mpv's picture is under the page: the room is see-through while it plays.
-        !(playing && desktopApp()) && "bg-black",
+        !(playing && can.playNatively()) && "bg-black",
         // A quarter turn clockwise about the top left, moved back on screen: the frame is the phone's length wide.
         sideways ? "top-0 left-full h-[100vw] w-[100dvh] origin-top-left rotate-90" : "inset-0",
       )}

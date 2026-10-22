@@ -21,11 +21,12 @@ Tailwind v4 on the front, Convex for what has to sync, Vercel functions for publ
 | `convex/functions.ts` | The only place mutations are built from |
 | `api/`, `server/` | Vercel functions for public data (search, ratings, artwork, rows, recommender); `api/` is one file per endpoint |
 | `workers/frames/` | The Cloudflare Worker that serves the timeline's keyframes (`docs/ops.md`) |
-| `android/` | The Android app: the live site in a WebView plus a bridge to the phone (`src/ui/android.ts`). Building, signing, testing: `android/README.md` |
+| `android/` | The Android app: the live site in a WebView plus a bridge to the phone (`src/platform/android.ts`). Building, signing, testing: `android/README.md` |
 | `desktop/` | Krida for Windows: a Tauri shell around the live site, with mpv playing the picture (`docs/desktop.md`) |
 | `shared/` | Plain TypeScript used by the browser, Convex and Vercel (TMDB, MDBList, IMDb, tags, taste) |
 | `src/features/<name>/` | One folder per thing a person does: `home`, `title`, `search`, `library`, `play`, `player`, `party`, `trailers`, `settings`. Each has an `index.ts`; other features import only that |
 | `src/app/` | The shell: nav and dock, kept pages (`Pages.tsx`), scroll memory, not-found |
+| `src/platform/` | What the device can do (`can.ts`) and the typed contracts with the Android and Windows apps (`android.ts`, `desktop.ts`; `docs/bridge.md`). Imports nothing else from `src/` |
 | `src/ui/` | The design system: `ui.tsx` (Button, IconButton…), artwork, rails, sheets, glass, scores, sounds |
 | `src/data/` | What every feature reads: session, backend URL, `/api` client (`api.ts`), the synced copy of a profile's tables (`sync.tsx`, `mine.ts`, `rows.ts`), every browser storage key (`storageKeys.ts`) |
 | `src/styles.css` | Tokens (oklch), liquid glass, card sizes |
@@ -140,9 +141,10 @@ Most rules fail a check when broken. The rest are judgment, so they're written h
 | Every public Convex function has validators; none is removed or changes its arguments (the live frontend calls them) | `tests/apiSnapshot.test.ts` (update with `UPDATE_API_SNAPSHOT=1` only on purpose) |
 | No cron calls Simkl | `tests/apiSnapshot.test.ts` |
 | Relative imports in `shared/`, `server/`, `api/` name their `.js` file | `tsc` with Node resolution (`tsconfig.api.json`) |
-| A feature imports another only through its `index.ts`; `src/ui` and `src/data` never import a feature; `shared/` and `convex/lib/` never import React or the web app | `scripts/check-boundaries.ts` (`--fix` rewrites imports and rebuilds each `index.ts`) |
+| A feature imports another only through its `index.ts`; `src/ui`, `src/data` and `src/platform` never import a feature, and `src/platform` imports nothing else from `src/`; `shared/` and `convex/lib/` never import React or the web app | `scripts/check-boundaries.ts` (`--fix` rewrites imports and rebuilds each `index.ts`) |
 | Only the Simkl outbox (`convex/lib/simklOutbox.ts`) builds a request that removes Simkl history | `scripts/check-boundaries.ts` |
 | Every key kept in browser storage is in `src/data/storageKeys.ts` | `scripts/check-boundaries.ts` |
+| Every bridge name matches `Bridge.kt`, `MainActivity.kt`, `main.rs` and `mpv.rs`, and no shipped Android method goes | `tests/platformContract.test.ts` |
 | At most 12 endpoints in `api/` (Vercel's free plan deploys no more; a 13th fails the deploy) | `scripts/check-boundaries.ts` |
 | Colors come from the tokens in `src/styles.css`; the brand has no hue | `scripts/check-colors.ts` |
 | Every path a doc names exists; `docs/architecture.md` names every code folder and feature | `scripts/check-docs.ts` |

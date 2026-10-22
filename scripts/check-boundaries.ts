@@ -3,7 +3,7 @@
 // Keeps the vertical slices honest, so a change that looks right from one file is right for the whole app:
 // - a feature (src/features/<name>/), and the app shell (src/app/, src/main.tsx), import a feature only through its
 //   index.ts, which lists exactly what the rest of the app uses from it;
-// - shared code (src/ui/, src/data/) never imports a feature;
+// - shared code (src/ui/, src/data/, src/platform/) never imports a feature, and src/platform/ imports nothing else from src/;
 // - shared/ and convex/lib/ never import React, the web app or Vercel code, so other platforms can reuse them;
 // - only the Simkl outbox (convex/lib/simklOutbox.ts) builds a /sync/history/remove request, which deletes a title with
 //   every play: built from partial data elsewhere, it wiped real history three times (080d1e6, 450dbdd, 1cda4f7);
@@ -45,7 +45,7 @@ const relSpec = (from: string, to: string) => {
 const featureOf = (p: string) => /^src\/features\/([^/]+)\//.exec(rel(p))?.[1];
 const isIndex = (p: string) => /^src\/features\/[^/]+\/index\.ts$/.test(rel(p));
 const IMPORT = /(\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)(["'])([^"']+)\2/g;
-const checked = () => [resolve("src/main.tsx"), ...walk("src/app"), ...walk("src/features"), ...walk("src/ui"), ...walk("src/data"), ...walk("shared"), ...walk("convex/lib")];
+const checked = () => [resolve("src/main.tsx"), ...walk("src/app"), ...walk("src/features"), ...walk("src/ui"), ...walk("src/data"), ...walk("src/platform"), ...walk("shared"), ...walk("convex/lib")];
 
 const problems: string[] = [];
 let rewritten = 0;
@@ -61,6 +61,10 @@ for (const file of checked()) {
     }
     if (!spec.startsWith(".")) return match;
     const target = resolveImport(file, spec);
+    if (here.startsWith("src/platform/") && target && !rel(target).startsWith("src/platform/")) {
+      problems.push(`${here} imports ${rel(target)}: src/platform only describes the device and the apps, so the rest of the app can depend on it. Move the code that needs ${rel(target)} out of src/platform.`);
+      return match;
+    }
     const theirs = target && featureOf(target);
     if (!target || !theirs || theirs === mine) return match;
     if (!mine && !here.startsWith("src/app/") && here !== "src/main.tsx") {
