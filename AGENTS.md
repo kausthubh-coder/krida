@@ -152,6 +152,7 @@ Most rules fail a check when broken. The rest are judgment, so they're written h
 | Every path a doc names exists; `docs/architecture.md` names every code folder and feature | `scripts/check-docs.ts` |
 | Tests assert exact values | oxlint jest rules on `tests/` (no `toBeDefined`, `toBeTruthy`, bare `toThrow()`…) |
 | What people see doesn't change unless you meant it to | `npm run regress` |
+| Seven bugs that came back once stay fixed (search, subtitles, party presence and menu, speed, next episode) | `node scripts/e2e-old-bugs.ts`, `e2e-player-touch`, `e2e-next-fullscreen` on the QA app; run them when you change those features |
 | Functions that wipe data refuse production | `convex/lib/deployment.ts` and its tests |
 | Scripts drive only a local app, as QA profiles | `scripts/lib/qa.ts` (`baseUrl`, `assertQaProfile`) |
 | Stop a process by the PID you captured, never by name or pattern (it matches your own shell and other threads' servers) | Claude Code hook `scripts/hooks/no-kill-by-name.mjs` in `.claude/settings.json` |

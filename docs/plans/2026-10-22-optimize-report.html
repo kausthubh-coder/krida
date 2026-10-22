@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Optimize plan: results, 2026-10-22</title>
+<style>
+:root { --bg: #fbfbfa; --ink: #1c1c1a; --muted: #5d5d58; --line: #dcdcd6; --good: #1d6b35; --mixed: #8a5a00; --bad: #a3271f; --accent: #1f4fa8; }
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #161615; --ink: #ececea; --muted: #a8a8a2; --line: #34342f; --good: #6fcf8a; --mixed: #e5b45a; --bad: #f08a80; --accent: #8fb4ff; }
+}
+* { box-sizing: border-box; }
+html, body { background: var(--bg); }
+body { margin: 0; color: var(--ink); font: 17px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 52rem; margin: 0 auto; padding: 2.5rem 1.25rem 4rem; }
+h1 { font-size: 2rem; line-height: 1.2; margin: 0 0 .5rem; }
+h2 { font-size: 1.3rem; margin: 2.75rem 0 .6rem; }
+p { max-width: 62ch; margin: .5rem 0; }
+.lede { color: var(--muted); font-size: 1.1rem; }
+ol.ask { padding-left: 1.4rem; max-width: 62ch; }
+ol.ask li { margin: .35rem 0; }
+.ask { border-top: 1px solid var(--line); padding-top: .5rem; }
+code, .hash { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: .88em; }
+.hash, td code { color: var(--muted); }
+.wrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: .95rem; }
+th, td { text-align: left; padding: .45rem .6rem .45rem 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-weight: 400; color: var(--muted); }
+td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.good { color: var(--good); }
+.mixed { color: var(--mixed); }
+details { margin: .9rem 0; border-top: 1px solid var(--line); padding-top: .6rem; }
+summary { cursor: pointer; font-weight: 600; padding: .4rem 0; min-height: 44px; display: flex; align-items: center; }
+details p, details li, ol.ask li { max-width: 59ch; }
+@media print { details > *:not(summary) { display: block; } summary { min-height: 0; } body { background: #fff; color: #000; } }
+</style>
+</head>
+<body>
+<main>
+
+<h1>8 of 10 old bugs are now caught</h1>
+<p class="lede">On main at <span class="hash">c94d775</span>, putting back any of ten past bugs failed no check. Here eight fail one, Devin's emulator caught a ninth, and the tenth waits for the laptop.</p>
+
+<p>What I need from you:</p>
+<ol class="ask">
+  <li>On the laptop with the device hub: <code>npm run qa -- up</code>, then <code>node scripts/e2e-android.ts --build</code>. Run it on <code>rebuild/bug-fd10115</code> too; it should fail there.</li>
+  <li>On Windows: <code>node scripts/e2e-desktop.ts</code>.</li>
+  <li>Say ship when you want PR <a href="https://github.com/kausthubh-coder/krida/pull/68">#68</a> merged. Nothing is merged or deployed.</li>
+</ol>
+
+<h2>Every check on main still passes</h2>
+<div class="wrap"><table>
+<tr><th>Check</th><th>Main</th><th>Branch</th></tr>
+<tr><td><code>npm run check</code></td><td>green, 506 tests</td><td class="good">green, 545 tests + 4 known failures</td></tr>
+<tr><td>Regression gate vs main</td><td></td><td class="good">33 of 33 screens same</td></tr>
+<tr><td>PR CI (check, Android, Windows, Vercel)</td><td>no app builds</td><td class="good">all pass</td></tr>
+<tr><td>Party model, 4 checks</td><td>none</td><td class="good">pass, 20 s</td></tr>
+<tr><td>JS and CSS, brotli</td><td class="n">465,756 B</td><td class="n">466,217 B (+0.1%)</td></tr>
+</table></div>
+
+<h2>Each bug, put back alone</h2>
+<div class="wrap"><table>
+<tr><th>Bug</th><th>Main</th><th>Branch: what fails</th></tr>
+<tr><td><code>25a80ae</code></td><td>passed</td><td class="good">properties.test (Simkl sync)</td></tr>
+<tr><td><code>9505b4a, a4dad31, 1497fd7, ccf62a9, 069c4db</code></td><td>passed</td><td class="good">e2e-old-bugs, one section each</td></tr>
+<tr><td><code>137b699</code></td><td>passed</td><td class="good">e2e-next-fullscreen</td></tr>
+<tr><td><code>618a55c</code></td><td>passed</td><td class="good">e2e-player-touch</td></tr>
+<tr><td><code>36584e2</code></td><td>passed</td><td class="mixed">e2e-android on Devin, round 1 only</td></tr>
+<tr><td><code>fd10115</code></td><td>passed</td><td class="mixed">not run: needs an emulator</td></tr>
+</table></div>
+
+<h2>Replay: agents no faster</h2>
+<p>Fresh agents redid five past fixes: 29 tool calls to the first edit before, 31 after, median 6 both times. Right answers rose from 2 to 4, but only on the two tasks the new guides describe.</p>
+
+<details>
+<summary>Per task: calls and verdict, before and after</summary>
+<div class="wrap"><table>
+<tr><th>Task</th><th class="n">Before</th><th class="n">After</th><th>Verdict after</th></tr>
+<tr><td><code>36584e2</code></td><td class="n">4</td><td class="n">5</td><td>partial → right; android/AGENTS.md names the fix</td></tr>
+<tr><td><code>fd10115</code></td><td class="n">8</td><td class="n">6</td><td>partial → right; the player guide names the fix</td></tr>
+<tr><td><code>6f8ffdb</code></td><td class="n">6</td><td class="n">7</td><td>right both times</td></tr>
+<tr><td><code>7677094</code></td><td class="n">4</td><td class="n">4</td><td>right both times</td></tr>
+<tr><td><code>b64c651</code></td><td class="n">7</td><td class="n">9</td><td>partial both times</td></tr>
+</table></div>
+<p>Same prompts and model (Opus 5.5, default effort), checkout at each fix's parent, no node_modules. After runs had the folder guides and docs/bridge.md overlaid. Five tasks, one run each: too few to call a 2-call difference real.</p>
+</details>
+
+<details>
+<summary>Per item: what it added and its proof</summary>
+<div class="wrap"><table>
+<tr><th>Item</th><th>Done</th><th>Proof</th></tr>
+<tr><td>Q1 docs <span class="hash">81f3e3f</span></td><td class="good">yes</td><td>check-docs fails on main (3 folders missing from architecture.md), passes here; planted bad paths fail it.</td></tr>
+<tr><td>Q2 CI <span class="hash">ec26034</span></td><td class="good">yes</td><td>A broken Kotlin line failed CI (PR #69, closed). Windows job green on #68.</td></tr>
+<tr><td>Q3 tests <span class="hash">0e61bc3</span></td><td class="good">yes</td><td>With the code stubbed to return nothing, each of 6 old tests passed and each new one fails.</td></tr>
+<tr><td>Q4 guides <span class="hash">d3b2ae6</span></td><td class="good">yes</td><td>4 folder AGENTS.md, docs/bridge.md, 15 storage keys in one file (check-boundaries enforces). Regress 32 of 32.</td></tr>
+<tr><td>M1 platform <span class="hash">6f1c8ac</span></td><td class="good">yes</td><td>Bridge names checked: 0 before, every method, event, command and argument now. A renamed Kotlin method fails the test.</td></tr>
+<tr><td>M2 Android <span class="hash">11badcb</span></td><td class="mixed">written, half run</td><td>Devin round 1 caught 36584e2 and three script faults, all fixed. Round 2 never ran (Devin quota). Laptop step 1.</td></tr>
+<tr><td>M3 party model <span class="hash">fdc2c00</span></td><td class="good">yes</td><td>Each of 5 past party fixes removed fails its property. A cold agent found the skill unprompted.</td></tr>
+<tr><td>M4 properties <span class="hash">dd08ca4</span></td><td class="good">yes</td><td>11 properties, each seen failing on a planted bug.</td></tr>
+<tr><td>M5 mutation <span class="hash">c146eb3</span></td><td class="good">yes</td><td>Baseline, 92 min: watchStatus 89%, titleIds 84%, stats 39%, playbackSync 9% (its hook has no unit test). Table in docs/mutation.md.</td></tr>
+<tr><td>Kill-by-name hook <span class="hash">d46405a</span></td><td class="good">yes</td><td>After I twice ended my own shell, a hook refuses <code>pkill</code> and friends; its test refuses 5 and allows 7.</td></tr>
+</table></div>
+</details>
+
+<details>
+<summary>Four bugs found, recorded as known failures, not fixed</summary>
+<ol>
+  <li>Simkl outbox: a Plan to watch save in flight, unsaved, its send failing, then saved again never reaches Simkl.</li>
+  <li>Party: the host leaves an empty party, a friend rejoins before it closes, and nobody hosts until the next sweep, up to a minute.</li>
+  <li>and 4. An anime under two ids: the browser and the server disagree on its status after a correction or a newer finished play under the Kitsu id.</li>
+</ol>
+</details>
+
+<details>
+<summary>Not checked, and one flaky run</summary>
+<ul>
+  <li>fd10115 and the rerun of 36584e2: no KVM here, Devin out of quota. Laptop step 1.</li>
+  <li>e2e-desktop: Windows only. Laptop step 2.</li>
+  <li><code>scripts/perf.mjs</code> was not run: no change targets speed, and the shipped bundle is 461 bytes larger.</li>
+  <li>e2e-next-fullscreen timed out once on a clean tree, looking for Play, right after the party menu checks. It passed in three later runs, including the same order, so the cause is unknown.</li>
+</ul>
+</details>
+
+</main>
+</body>
+</html>
