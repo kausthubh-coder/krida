@@ -124,7 +124,13 @@ describe("one write path for status", () => {
   });
 
   test("an untouched title has no status anywhere", async () => {
-    const { t } = await fixture();
+    const { t, tracked } = await fixture();
+    const other = { id: "tt0111161", type: "movie" as const, name: "The Shawshank Redemption" };
+    await t.mutation(api.library.setStatus, { token, item: other, state: "hold" });
+    await tracked({ ...other, externalId: 456, status: "hold" });
+    expect((await t.query(api.ratings.details, { token, id: other.id })).watchStatus).toBe("hold");
+    expect((await t.query(api.library.statusFor, { token, id: other.id })).state).toBe("hold");
+    expect(await t.query(api.simkl.forTitle, { token, id: other.id })).toMatchObject({ status: "hold" });
     expect((await t.query(api.ratings.details, { token, id: movie.id })).watchStatus).toBeNull();
     expect((await t.query(api.library.statusFor, { token, id: movie.id })).state).toBeNull();
     expect(await t.query(api.simkl.forTitle, { token, id: movie.id })).toBeNull();

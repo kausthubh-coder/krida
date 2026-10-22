@@ -39,6 +39,7 @@ describe("pickTopResult", () => {
   test("broad searches have no top result", () => {
     const spider = [r("Spider-Man", "2002"), r("Spider-Man 2", "2004"), r("The Amazing Spider-Man", "2012"), r("Spider-Man: No Way Home", "2021"), r("Spider", "2002")];
     expect(pickTopResult("spider", spider)).toBeNull();
+    expect(pickTopResult("spider-man 2", spider)?.year).toBe("2004");
     expect(pickTopResult("isekai", [r("Isekai Quartet", "2019", "series")])).toBeNull();
     expect(pickTopResult("star", [r("Star Wars", "1977"), r("A Star Is Born", "2018")])).toBeNull();
     expect(pickTopResult("d", dune)).toBeNull();
