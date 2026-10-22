@@ -1,0 +1,11 @@
+name: kitsu fetch (throwaway)
+on: pull_request
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          curl -sS -D headers.txt -o meta.json "https://anime-kitsu.strem.fun/meta/series/kitsu%3A50520.json"
+          head -1 headers.txt; head -c 300 meta.json
+      - uses: actions/upload-artifact@v4
+        with: { name: kitsu, path: "*.json" }
