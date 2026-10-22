@@ -23,15 +23,21 @@ app up (`npm run qa -- up`), JDK 17+ and the Android SDK to build, or the `andro
 "Android app" CI run.
 
 - `node scripts/e2e-android.ts --build` builds the debug APK that opens `http://localhost:5551`, forwards the QA
-  app's ports with `adb reverse`, installs it, signs in as `Regress-QA-one` and drives the WebView over Chrome
-  DevTools. It checks `android-insets`, `android-watching` (sideways before the stream's `<video>` exists) and
-  `android-back`. `--apk <path>` uses an APK you already have.
-- Screenshots of the phone: `.artifacts/android/` (`home`, `player`, `player-sheet`, `after-leaving`).
+  app's ports with `adb reverse`, installs it, signs in as `Regress-QA-one` and drives the WebView with Playwright's
+  `_android`. It checks `android-insets`, `android-watching` (player mode and sideways from Play, kept while a new
+  stream replaces the old one, as between episodes) and `android-back`. `--apk <path>` uses an APK you already have.
+- What the app was told comes from its log: `MainActivity.setPlayer` logs `player on` / `player off` under the tag
+  `Krida` (`adb logcat -s Krida:I`). The page can't wrap the Java bridge to record calls.
+- Screenshots of the phone: `.artifacts/android/` (`home`, `player`, `player-sheet`, `player-new-stream`, `after-leaving`).
 - Not scripted: `android-player` (brightness, volume keys, picture in picture). Drive those by hand on the emulator
   (`adb shell input swipe`, `adb shell input keyevent KEYCODE_VOLUME_UP`, `KEYCODE_HOME`) and screenshot.
 
 ## Gotchas
 
+- The QA app is a dev build, so React runs each effect twice on mount (`player on`, `off`, `on` as the room opens).
+  Compare what the app was told across a step, not from the start.
+- A fresh device shows a one-time "Viewing full screen" dialog that takes Back presses; the script turns it off
+  (`settings put secure immersive_mode_confirmations confirmed`).
 - The QA app's Vite and Convex run on the host; the device reaches them only through `adb reverse`, which the script
   sets up and removes.
 - A release APK opens the live site, not the QA app. Uninstall before switching between release and debug builds
