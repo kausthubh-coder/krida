@@ -121,6 +121,7 @@ export const get = query({
             recap: stream.recap,
             outro: stream.outro,
             audios: stream.audios,
+            subtitles: stream.subtitles ?? [],
           }
         : null,
     };

@@ -334,7 +334,22 @@ export function MenuRow({
   );
 }
 
+/** A track's own name when it says more than its language: "SDH", "Signs & Songs". */
+function trackHint(t: { lang?: string; title?: string }) {
+  const title = t.title?.trim();
+  if (!title || title.toLowerCase() === languageName(t.lang).toLowerCase()) return undefined;
+  return title.length > 24 ? `${title.slice(0, 23)}…` : title;
+}
+
+/** "English", "English and Spanish", "English, Spanish and French". */
+function listLanguages(tracks: { lang?: string }[]) {
+  const names = [...new Set(tracks.map((t) => languageName(t.lang)))];
+  return names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0];
+}
+
 export function SubtitleMenu({
+  fileTracks,
+  filePlayable,
   options,
   current,
   error,
@@ -342,6 +357,9 @@ export function SubtitleMenu({
   onOffset,
   onPick,
 }: {
+  /** The file's own tracks, which only Krida for Windows can show (`filePlayable`). */
+  fileTracks: { id: string; lang?: string; title?: string }[];
+  filePlayable: boolean;
   options: { id: string; lang: string }[] | undefined;
   current: string | null;
   error: boolean;
@@ -361,12 +379,32 @@ export function SubtitleMenu({
       <MenuRow selected={current === null} onClick={() => onPick(null)}>
         Off
       </MenuRow>
+      {!filePlayable && fileTracks.length > 0 && (
+        <p className="px-3 py-2 text-caption text-fg-faint">
+          This file’s own {listLanguages(fileTracks)} subtitles show only in Krida for Windows.
+        </p>
+      )}
+      {filePlayable && fileTracks.length > 0 && (
+        <>
+          <MenuLabel>In this file</MenuLabel>
+          {fileTracks.map((t) => (
+            <MenuRow key={t.id} selected={current === t.id} onClick={() => onPick(t.id)} hint={trackHint(t)}>
+              {languageName(t.lang)}
+            </MenuRow>
+          ))}
+          <MenuLabel>OpenSubtitles</MenuLabel>
+        </>
+      )}
       {options === undefined && (
         <p className="flex items-center gap-2 px-3 py-2 text-body text-fg-faint">
           <Spinner className="size-3" /> Looking for subtitles…
         </p>
       )}
-      {options?.length === 0 && <p className="px-3 py-2 text-body text-fg-faint">No subtitles found for this video</p>}
+      {options?.length === 0 && (
+        <p className="px-3 py-2 text-body text-fg-faint">
+          {filePlayable && fileTracks.length > 0 ? "None found" : "No subtitles found for this video"}
+        </p>
+      )}
       {/* One row per language. A language with several files offers them as numbered choices at its end. */}
       {grouped.map(([lang, ids]) => {
         const files = ids.slice(0, 3);

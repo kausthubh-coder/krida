@@ -171,6 +171,13 @@ export async function createStream(torrentId: number, fileId: number) {
       codec: a.codec ? String(a.codec) : undefined,
       channels: typeof a.channels === "number" ? a.channels : undefined,
     })),
+    // The file's own subtitle tracks, in file order: track n is mpv's `sid` n. TorBox's browser stream can't carry
+    // them (checked October 2026: its segments hold only H.264 and AAC), so only Krida for Windows shows them.
+    subtitles: ((meta.subtitles ?? []) as any[]).map((s) => ({
+      language: s.language ? String(s.language) : undefined,
+      title: s.title ? String(s.title) : undefined,
+      codec: s.codec ? String(s.codec) : undefined,
+    })),
   };
 }
 

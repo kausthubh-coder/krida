@@ -296,6 +296,8 @@ export function PlayerControls(props: {
           {menu === "subs" && (
             <Popover title="Subtitles" onClose={closeMenu}>
               <SubtitleMenu
+                fileTracks={subtitles.fileSubs}
+                filePlayable={subtitles.filePlayable}
                 options={subtitles.subs}
                 current={subtitles.subId ?? null}
                 error={subtitles.subError}

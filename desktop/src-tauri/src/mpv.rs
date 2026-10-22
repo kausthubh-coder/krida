@@ -178,7 +178,7 @@ fn spawn(app: &AppHandle) -> Result<Running, String> {
             "--vo=gpu-next".into(),
             "--hwdec=auto-safe".into(),
             "--target-colorspace-hint=auto".into(),
-            // Krida draws its own subtitles over the picture.
+            // Subtitles start off: the page turns on one of the file's own tracks (`sid`), or draws OpenSubtitles itself.
             "--sid=no".into(),
             "--sub-auto=no".into(),
             "--audio-display=no".into(),

@@ -167,6 +167,15 @@ export async function walk(base: string, profiles: Profile[], network: Network, 
     await automatic.getByRole("switch").nth(2).click();
     await player.keyboard.press("Escape");
     await automatic.waitFor({ state: "hidden" });
+    // Subtitles: OpenSubtitles here, and a line on the file's own tracks (the stand-in file has three), which only
+    // Krida for Windows shows.
+    await player.getByRole("button", { name: "Subtitles (C)" }).click();
+    const subtitles = player.getByRole("dialog", { name: "Subtitles" });
+    await subtitles.waitFor();
+    await subtitles.getByText("Looking for subtitles…").waitFor({ state: "hidden" });
+    await capture(watching, "player-subtitles");
+    await player.keyboard.press("Escape");
+    await subtitles.waitFor({ state: "hidden" });
     // Back leaves the film's room (leaving by reloading would keep it, and the next Play would switch it instead).
     await player.getByRole("button", { name: "Back", exact: true }).click();
     await player.waitForURL((url) => !url.pathname.startsWith("/watch/"));

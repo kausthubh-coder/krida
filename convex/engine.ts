@@ -7,7 +7,7 @@ import { createStream, fetchSegments, resolveToTorbox, SourceError, type RawSour
 import { parseSource } from "./lib/parse";
 import { contextFor, rankSources, sourceKey, type RankContext, type Screen } from "./lib/rank";
 import { loadSources } from "./sources";
-import { introValidator, mediaValidator, screenValidator, sourceSummaryValidator } from "./schema";
+import { introValidator, mediaValidator, screenValidator, sourceSummaryValidator, subtitleTrackValidator } from "./schema";
 
 type Media = NonNullable<Doc<"rooms">["media"]>;
 /** Who a stream is picked for: their language settings and their screen. */
@@ -148,8 +148,8 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 /** A new TorBox session for a file prepared before, or null if the stream was swept meanwhile. */
 async function restartStream(ctx: ActionCtx, stream: Doc<"streams">, step: (text: string) => Promise<void>) {
   await step("Starting stream…");
-  const { presignedToken, domain } = await createStream(stream.torrentId, stream.fileId);
-  return await ctx.runMutation(internal.engine.restarted, { streamId: stream._id, presignedToken, domain });
+  const { presignedToken, domain, subtitles } = await createStream(stream.torrentId, stream.fileId);
+  return await ctx.runMutation(internal.engine.restarted, { streamId: stream._id, presignedToken, domain, subtitles });
 }
 
 /**
@@ -298,10 +298,11 @@ export const claimBuild = internalMutation({
 
 /** A restarted stream counts as prepared now: it starts at once for a while, and the sweep keeps it a month more. */
 export const restarted = internalMutation({
-  args: { streamId: v.id("streams"), presignedToken: v.string(), domain: v.string() },
-  handler: async (ctx, { streamId, presignedToken, domain }) => {
+  // Subtitles too, for streams prepared before their tracks were kept.
+  args: { streamId: v.id("streams"), presignedToken: v.string(), domain: v.string(), subtitles: v.optional(v.array(subtitleTrackValidator)) },
+  handler: async (ctx, { streamId, presignedToken, domain, subtitles }) => {
     if (!(await ctx.db.get(streamId))) return null;
-    await ctx.db.patch(streamId, { presignedToken, domain, createdAt: Date.now() });
+    await ctx.db.patch(streamId, { presignedToken, domain, subtitles, createdAt: Date.now() });
     return await ctx.db.get(streamId);
   },
 });
@@ -361,6 +362,7 @@ export const insertStream = internalMutation({
     recap: v.optional(introValidator),
     outro: v.optional(introValidator),
     audios: v.array(audioValidator),
+    subtitles: v.optional(v.array(subtitleTrackValidator)),
     videoId: v.optional(v.string()),
     sourceIndex: v.optional(v.number()),
     sourceKey: v.optional(v.string()),

@@ -141,7 +141,10 @@ describe("streams from earlier", () => {
     vi.stubGlobal("fetch", async (url: string | URL) => {
       fetched.push(String(url));
       if (ok && String(url).includes("/stream/createstream"))
-        return Response.json({ success: true, data: { presigned_token: "fresh", domain: "https://cdn.invalid" } });
+        return Response.json({ success: true, data: {
+          presigned_token: "fresh", domain: "https://cdn.invalid",
+          metadata: { subtitles: [{ index: 2, codec: "ass", language: "eng", title: "Full" }, { index: 3, codec: "ass", language: "eng", title: "Signs" }] },
+        } });
       return new Response("{}", { status: 500 });
     });
   };
@@ -161,6 +164,11 @@ describe("streams from earlier", () => {
     const stream = await t.run(async (ctx) => await ctx.db.get(streamId));
     expect(stream?.presignedToken).toBe("fresh");
     expect(Date.now() - stream!.createdAt).toBeLessThan(DAY);
+    // Streams prepared before the file's subtitles were kept get them now.
+    expect(stream?.subtitles).toEqual([
+      { language: "eng", title: "Full", codec: "ass" },
+      { language: "eng", title: "Signs", codec: "ass" },
+    ]);
   });
 
   test("whose file TorBox no longer has are found again", async () => {

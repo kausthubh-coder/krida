@@ -64,7 +64,7 @@ export async function startProviders(mediaDir: string): Promise<Providers> {
     if (path === "/v1/api/stream/createstream")
       return json({ success: true, data: {
         presigned_token: `test-${url.searchParams.get("id")}`, domain: base, size: 1_200_000_000,
-        metadata: { video: { duration: "00:01:00", width: 640, height: 360, codec: "h264" }, audios: [{ language: "eng", title: "English", codec: "aac", channels: 2 }] },
+        metadata: { video: { duration: "00:01:00", width: 640, height: 360, codec: "h264" }, audios: [{ language: "eng", title: "English", codec: "aac", channels: 2 }], subtitles: [{ language: "eng", title: "English", codec: "subrip" }, { language: "eng", title: "SDH", codec: "subrip" }, { language: "spa", title: "Forced", codec: "subrip" }] },
       } });
     // The account's torrents hold one file, the size every stand-in stream reports; its link reads test.mkv.
     if (path === "/v1/api/torrents/mylist") return json({ success: true, data: [{ id: 1, files: [{ id: 1, size: 1_200_000_000 }] }] });

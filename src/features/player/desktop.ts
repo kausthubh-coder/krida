@@ -83,6 +83,12 @@ export class MpvVideo extends EventTarget {
     this.set("aid", aid);
   }
 
+  /** Shows one of the file's own subtitle tracks (from 1), shifted by `delay` seconds, or none. */
+  setSubtitles(sid: number | null, delay: number) {
+    this.set("sid", sid ?? "no");
+    this.set("sub-delay", delay);
+  }
+
   get currentTime() {
     if (!this.advancing()) return this.position;
     const t = this.position + ((this.now() - this.positionAt) / 1000) * this.rate;

@@ -223,4 +223,16 @@ describe("mpv as a <video>", () => {
     p.video.setAudio(3);
     expect(p.calls).toEqual([["mpv_set", { name: "aid", value: 3 }]]);
   });
+
+  test("the file's own subtitles show by track and timing, and turn off with no track", async () => {
+    const p = await loaded(0);
+    p.video.setSubtitles(2, -1.5);
+    p.video.setSubtitles(null, 0);
+    expect(p.calls).toEqual([
+      ["mpv_set", { name: "sid", value: 2 }],
+      ["mpv_set", { name: "sub-delay", value: -1.5 }],
+      ["mpv_set", { name: "sid", value: "no" }],
+      ["mpv_set", { name: "sub-delay", value: 0 }],
+    ]);
+  });
 });

@@ -3,6 +3,20 @@ import { useEffect, useState } from "react";
 const ADDON = "https://opensubtitles-v3.strem.io";
 
 export type SubtitleOption = { id: string; url: string; lang: string };
+/** One of the file's own tracks. `id` is "file:<n>", n being mpv's track number (from 1). */
+export type FileSubtitle = { id: string; lang?: string; title?: string };
+
+/** Signs and forced tracks only cover on-screen text and foreign lines, so they aren't picked for a language. */
+const PARTIAL = /\b(forced|signs?|songs?)\b/i;
+
+/** The best subtitles in a language: the file's own full track (timed to this very file), else OpenSubtitles. */
+export function bestSubtitles(lang: string, fileTracks: FileSubtitle[], options: SubtitleOption[] | undefined) {
+  return (
+    fileTracks.find((t) => t.lang === lang && !PARTIAL.test(t.title ?? ""))?.id ??
+    options?.find((s) => s.lang === lang)?.id ??
+    null
+  );
+}
 export type Cue = { start: number; end: number; html: string };
 
 /** Subtitles from the OpenSubtitles addon. The file hash TorBox reports picks ones synced to this exact release. */

@@ -148,6 +148,13 @@ export const outboxOpValidator = v.union(v.literal("watched"), v.literal("plan")
 export const introValidator = v.object({ start: v.number(), end: v.number(), source: v.string() });
 export const viewingStateValidator = v.union(trackedStatusValidator, v.literal("rewatching"));
 
+/** One of a file's own subtitle tracks, as TorBox lists it. */
+export const subtitleTrackValidator = v.object({
+  language: v.optional(v.string()),
+  title: v.optional(v.string()),
+  codec: v.optional(v.string()),
+});
+
 /** Whether a device's screen is showing HDR right now (CSS `dynamic-range`). */
 export const screenValidator = v.union(v.literal("sdr"), v.literal("hdr"));
 
@@ -502,6 +509,8 @@ export default defineSchema({
         channels: v.optional(v.number()),
       }),
     ),
+    // The file's own subtitle tracks (`createStream`). Unset on streams prepared before they were kept.
+    subtitles: v.optional(v.array(subtitleTrackValidator)),
     // When its TorBox session was last started (see `restarted` in engine.ts).
     createdAt: v.number(),
   }).index("by_videoId", ["videoId", "createdAt"]).index("by_createdAt", ["createdAt"]),

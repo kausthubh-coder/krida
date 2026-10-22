@@ -31,6 +31,11 @@ measures both.
 A change to the site reaches the app with the next deploy. A change under `desktop/` needs a new installer: bump the
 version in `desktop/package.json`, `desktop/src-tauri/Cargo.toml` and `tauri.conf.json` together.
 
+Subtitles: the player's menu offers the file's own tracks (TorBox lists them when a stream starts, kept as the
+stream's `subtitles`) above OpenSubtitles. mpv draws a file track, set through `sid` and `sub-delay`; Krida draws
+OpenSubtitles over the picture as on the web. The web can't show file tracks: TorBox's browser stream carries only
+H.264 and AAC, with or without a subtitle index in its URL (checked October 2026).
+
 ## Build and release
 
 ```sh

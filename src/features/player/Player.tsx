@@ -201,7 +201,7 @@ export function Player({
     else if (!android) (video as HTMLVideoElement & { webkitEnterFullscreen?: () => void })?.webkitEnterFullscreen?.();
   }, [video]);
 
-  const subtitles = useSubtitles(video, room, me);
+  const subtitles = useSubtitles(video, room, me, mpv);
 
   // ----- automatic playback: your own switches, or in a party everyone's
   const automatic = useAutomatic(online, me, token);
@@ -257,8 +257,7 @@ export function Player({
 
   usePlayerKeys({
     video, menu, setMenu: openMenu, wake, togglePlay, skipBy, setVolume, toggleFullscreen,
-    toggleSubtitles: () =>
-      subtitles.setSubPick(subtitles.subId ? null : (subtitles.subs?.find((s) => s.lang === (me.prefs.subLang ?? "eng"))?.id ?? null)),
+    toggleSubtitles: subtitles.toggle,
     skip: skip ? skipIntro : null,
     playNext: nextUp ? next.playNext : null,
     episodes: isSeries ? onEpisodes : null,
