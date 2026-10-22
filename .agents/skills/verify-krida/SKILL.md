@@ -16,7 +16,7 @@ Two tools, both on this machine and never on dev or production data:
 ## Doctor
 
 Run `npm run doctor` first in a new worktree and whenever something looks off. It must show PASS for Dependencies,
-.env.local, Dev port, Convex HTTP and Browser. `npm run doctor -- --fix` copies a missing `.env.local` from the main
+.env.local, Dev port, Convex HTTP and Browser, and for `npm run regress` and the player scripts, ffmpeg. `npm run doctor -- --fix` copies a missing `.env.local` from the main
 checkout. Doctor is read-only otherwise.
 
 ## Launch
