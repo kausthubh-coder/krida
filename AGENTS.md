@@ -152,6 +152,7 @@ Most rules fail a check when broken. The rest are judgment, so they're written h
 | What people see doesn't change unless you meant it to | `npm run regress` |
 | Functions that wipe data refuse production | `convex/lib/deployment.ts` and its tests |
 | Scripts drive only a local app, as QA profiles | `scripts/lib/qa.ts` (`baseUrl`, `assertQaProfile`) |
+| Stop a process by the PID you captured, never by name or pattern (it matches your own shell and other threads' servers) | Claude Code hook `scripts/hooks/no-kill-by-name.mjs` in `.claude/settings.json` |
 | Lint warnings don't grow | `--max-warnings` in `npm run lint`; lower the cap when you remove some |
 
 Judgment, not checked:
