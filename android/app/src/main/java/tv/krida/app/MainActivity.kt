@@ -117,7 +117,7 @@ class MainActivity : ComponentActivity() {
         ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
             val keyboard = insets.getInsets(WindowInsetsCompat.Type.ime())
-            web.updateLayoutParams<FrameLayout.LayoutParams> { setMargins(0, 0, 0, keyboard.bottom) }
+            web.updateLayoutParams<FrameLayout.LayoutParams> { setMargins(bars.left, bars.top, bars.right, maxOf(bars.bottom, keyboard.bottom)) }
             val px = resources.displayMetrics.density
             val next = JSONObject()
                 .put("top", bars.top / px)
