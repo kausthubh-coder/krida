@@ -9,6 +9,7 @@ import { Rail } from "../../ui/rail";
 import { Hero, HeroSkeleton, WelcomeHero } from "./hero";
 import { buildSlides } from "./slides";
 import { ContinueCard, FriendRail, HomeRail, MyListRail, RowsSkeleton } from "./rails";
+import { STORAGE } from "../../data/storageKeys";
 
 export type ProgressRow = Doc<"progress">;
 
@@ -23,7 +24,7 @@ export type Person = NonNullable<HomeRow["people"]>[number];
 export function Home() {
   const { token, me } = useAuthed();
   const home = useHome(token);
-  const dismissKey = `krida.makeItYours.${me._id}`;
+  const dismissKey = `${STORAGE.makeItYoursPrefix}${me._id}`;
   const [dismissed, setDismissed] = useState(() => localStorage.getItem(dismissKey) === "1");
   const [rating, setRating] = useState(false);
   // Like the rows (useHome), these open with what Home last showed while the live results load.

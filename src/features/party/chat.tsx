@@ -30,6 +30,7 @@ import { serverNow, type RoomData } from "./shared";
 import { buildTimeline, timeLabel, type Activity, type ActivityKind, type TimelineItem } from "./timeline";
 import { ReactionPicker } from "./soundboard";
 import { markSeen, seenAt } from "./unread";
+import { STORAGE } from "../../data/storageKeys";
 
 // ---------------------------------------------------------------------------------------------
 // Small shared pieces
@@ -59,7 +60,7 @@ export function useUnread(roomId: Id<"rooms"> | undefined, open: boolean, sound 
 }
 
 /** Chat over the picture is a preference: some people want the picture alone. */
-const OVERLAY_KEY = "krida.chatOverlay";
+const OVERLAY_KEY = STORAGE.chatOverlay;
 
 export function useChatOverlayPref() {
   const [on, setOn] = useState(() => localStorage.getItem(OVERLAY_KEY) !== "off");

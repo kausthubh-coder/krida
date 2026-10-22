@@ -6,9 +6,10 @@ import { api } from "../../convex/_generated/api";
 import { onProduction } from "./backend";
 import { forgetStored } from "./stored";
 import { forgetSynced } from "./sync";
+import { STORAGE } from "./storageKeys";
 
 // One session per backend, so switching a preview between its own data and yours keeps both signed in.
-export const SESSION_KEY = onProduction ? "krida.session.production" : "krida.session";
+export const SESSION_KEY = onProduction ? STORAGE.sessionProduction : STORAGE.session;
 
 /** The signed-in profile as the server sends it (profiles.me), prefs included: one shape, written in convex/schema.ts. */
 export type Me = NonNullable<FunctionReturnType<typeof api.profiles.me>>;

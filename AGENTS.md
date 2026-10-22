@@ -27,10 +27,13 @@ Tailwind v4 on the front, Convex for what has to sync, Vercel functions for publ
 | `src/features/<name>/` | One folder per thing a person does: `home`, `title`, `search`, `library`, `play`, `player`, `party`, `trailers`, `settings`. Each has an `index.ts`; other features import only that |
 | `src/app/` | The shell: nav and dock, kept pages (`Pages.tsx`), scroll memory, not-found |
 | `src/ui/` | The design system: `ui.tsx` (Button, IconButton…), artwork, rails, sheets, glass, scores, sounds |
-| `src/data/` | What every feature reads: session, backend URL, `/api` client (`api.ts`), the synced copy of a profile's tables (`sync.tsx`, `mine.ts`, `rows.ts`) |
+| `src/data/` | What every feature reads: session, backend URL, `/api` client (`api.ts`), the synced copy of a profile's tables (`sync.tsx`, `mine.ts`, `rows.ts`), every browser storage key (`storageKeys.ts`) |
 | `src/styles.css` | Tokens (oklch), liquid glass, card sizes |
 | `tests/` | vitest with convex-test, `tests/*.test.ts` |
 | `scripts/` | Playwright e2e and screenshot scripts, `doctor.mjs`, `perf.mjs`, `usage.mjs` |
+
+Folders with their own `AGENTS.md`, read it before changing anything there: `android/`, `desktop/`, `convex/` (and
+Simkl), `src/features/player/`.
 
 Deeper docs, read the one that matches your task:
 
@@ -41,6 +44,7 @@ Deeper docs, read the one that matches your task:
 - `docs/database-reads.md`: Convex bandwidth rules. Read before adding a query.
 - `docs/performance.md`: speed notes, perf measurements, liquid glass cost.
 - `docs/e2e-scripts.md`: what each e2e script checks and which profile it needs.
+- `docs/bridge.md`: every method, event and command the page shares with the Android and Windows apps.
 - `docs/desktop.md`: Krida for Windows: the player under the page, building and releasing it, testing it quietly.
 - `docs/ops.md`: production commands, secrets, deploys. Needs my explicit go.
 
@@ -138,6 +142,7 @@ Most rules fail a check when broken. The rest are judgment, so they're written h
 | Relative imports in `shared/`, `server/`, `api/` name their `.js` file | `tsc` with Node resolution (`tsconfig.api.json`) |
 | A feature imports another only through its `index.ts`; `src/ui` and `src/data` never import a feature; `shared/` and `convex/lib/` never import React or the web app | `scripts/check-boundaries.ts` (`--fix` rewrites imports and rebuilds each `index.ts`) |
 | Only the Simkl outbox (`convex/lib/simklOutbox.ts`) builds a request that removes Simkl history | `scripts/check-boundaries.ts` |
+| Every key kept in browser storage is in `src/data/storageKeys.ts` | `scripts/check-boundaries.ts` |
 | At most 12 endpoints in `api/` (Vercel's free plan deploys no more; a 13th fails the deploy) | `scripts/check-boundaries.ts` |
 | Colors come from the tokens in `src/styles.css`; the brand has no hue | `scripts/check-colors.ts` |
 | Every path a doc names exists; `docs/architecture.md` names every code folder and feature | `scripts/check-docs.ts` |
