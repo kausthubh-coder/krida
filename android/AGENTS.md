@@ -29,5 +29,6 @@ landscape lock, keeping the screen on, picture in picture, Back, the bars' sizes
 - CI (`.github/workflows/android.yml`) runs `./gradlew assembleDebug lintDebug` when `android/` changes.
 - Locally: JDK 17+ and the Android SDK (`ANDROID_HOME`, or `sdk.dir` in `local.properties`), then from `android/`:
   `./gradlew assembleDebug lintDebug`. A debug build of a dev server: `-PkridaUrl=http://localhost:<port>`.
-- What a person sees on a phone (insets, sideways, Back, the player) needs an emulator or a phone. There's no
-  emulator on a cloud VM without KVM; use Devin's.
+- What a person sees on a phone (insets, sideways, Back, the player) needs an emulator or a phone:
+  `node scripts/e2e-android.ts --build` with the QA app up (`.agents/skills/verify-krida/features/android.md`).
+  There's no emulator on a cloud VM without KVM; use Devin's.

@@ -31,3 +31,5 @@ capture the end state it names. A proof through one convenient entry point is in
 | Search | [search.md](search.md) | `search-*` |
 | Player and sources | [title.md](title.md) (Play) | `player`, `player-sources`, `player-skipped-intro`, `player-automatic`, `player-up-next`; two-browser sync: `scripts/e2e-party-sync.mjs` |
 | Watch party | [party.md](party.md) | `party-invite`, `party-host`, `party-guest-chat` |
+| Android app (insets, sideways, Back) | [android.md](android.md) | none; `scripts/e2e-android.ts` on an emulator |
+| Krida for Windows | [desktop.md](desktop.md) | none; `scripts/e2e-desktop.ts` on Windows |

@@ -8,7 +8,7 @@ import type { Page } from "playwright-core";
 // What browser scripts share: where the QA app is, which profiles they may use, how to sign in, how to fail.
 
 export type QaProfile = { name: string; password: string };
-export type QaSession = { url: string; convexUrl: string; siteUrl: string; profiles: QaProfile[]; pids: { backend?: number; vite?: number; providers?: number }; tree: string };
+export type QaSession = { url: string; convexUrl: string; siteUrl: string; providersUrl?: string; profiles: QaProfile[]; pids: { backend?: number; vite?: number; providers?: number }; tree: string };
 
 export const SESSION_FILE = resolve(import.meta.dirname, "../../.qa/session.json");
 const ENV_FILE = resolve(import.meta.dirname, "../../.env.local");
