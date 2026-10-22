@@ -144,6 +144,7 @@ Most rules fail a check when broken. The rest are judgment, so they're written h
 | A feature imports another only through its `index.ts`; `src/ui`, `src/data` and `src/platform` never import a feature, and `src/platform` imports nothing else from `src/`; `shared/` and `convex/lib/` never import React or the web app | `scripts/check-boundaries.ts` (`--fix` rewrites imports and rebuilds each `index.ts`) |
 | Only the Simkl outbox (`convex/lib/simklOutbox.ts`) builds a request that removes Simkl history | `scripts/check-boundaries.ts` |
 | Every key kept in browser storage is in `src/data/storageKeys.ts` | `scripts/check-boundaries.ts` |
+| Party room promises (late presses, host handoff, invites, switch requests, sleeping laptops) hold in every order | `node scripts/check-party-model.mjs` (skill `verify-party-room`; CI job "Party model" when room code changes) |
 | Every bridge name matches `Bridge.kt`, `MainActivity.kt`, `main.rs` and `mpv.rs`, and no shipped Android method goes | `tests/platformContract.test.ts` |
 | At most 12 endpoints in `api/` (Vercel's free plan deploys no more; a 13th fails the deploy) | `scripts/check-boundaries.ts` |
 | Colors come from the tokens in `src/styles.css`; the brand has no hue | `scripts/check-colors.ts` |

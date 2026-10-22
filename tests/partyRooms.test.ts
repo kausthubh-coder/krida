@@ -247,6 +247,14 @@ describe("the host leaving", () => {
     expect((await t.query(api.rooms.get, { token: "friend", roomId }))?.hostId).toBe(friend);
   });
 
+  test.fails("a friend who joins a party its host left empty hosts it", async () => {
+    const { t, friend } = await friends();
+    const roomId = await t.mutation(api.rooms.createParty, { token: "host", inviteIds: [] });
+    await t.mutation(api.rooms.leave, { token: "host", roomId });
+    await t.mutation(api.rooms.join, { token: "friend", roomId });
+    expect((await t.query(api.rooms.get, { token: "friend", roomId }))?.hostId).toBe(friend);
+  });
+
   test("keeps the host when only guests are left", async () => {
     const { t, roomId, host } = await withGuest();
     await t.mutation(api.rooms.leave, { token: "friend", roomId });

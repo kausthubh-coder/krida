@@ -883,3 +883,28 @@ describe("Still watching", () => {
     expect(await still(f.t)).toEqual(shows.map((s) => s.id));
   });
 });
+
+describe("the outbox with a send in flight", () => {
+  test("a save from the app, in flight, unsaved, failed and saved again still reaches Simkl", async () => {
+    const { t, profileId, rows } = await fixture();
+    const item = { type: movie.type, name: movie.name, imdbId: movie.id };
+    await t.mutation(api.library.toggle, { token, item, saved: true });
+    const claimed = await t.mutation(internal.simkl.claimDue, { profileId, now: now + 50_000 });
+    await t.mutation(api.library.toggle, { token, item, saved: false });
+    await t.mutation(internal.simkl.settle, { profileId, sent: [], retry: claimed.map((r) => r._id) });
+    await t.mutation(api.library.toggle, { token, item, saved: true });
+    expect((await rows()).map((r) => [r.op, r.item.status])).toEqual([["status", "plantowatch"]]);
+  });
+
+  test.fails("a plan in flight, unplanned, failed and planned again still reaches Simkl", async () => {
+    const { t, profileId, rows } = await fixture();
+    const item = { id: movie.id, type: movie.type, name: movie.name };
+    await t.run(async (ctx) => await enqueue(ctx, profileId, "plan", item));
+    const claimed = await t.mutation(internal.simkl.claimDue, { profileId, now: now + 50_000 });
+    expect(claimed).toMatchObject([{ op: "plan" }]);
+    await t.run(async (ctx) => await enqueue(ctx, profileId, "unplan", item));
+    await t.mutation(internal.simkl.settle, { profileId, sent: [], retry: claimed.map((r) => r._id) });
+    await t.run(async (ctx) => await enqueue(ctx, profileId, "plan", item));
+    expect((await rows()).map((r) => r.op)).toEqual(["plan"]);
+  });
+});

@@ -6,6 +6,7 @@
   `tests/apiSnapshot.test.ts` fails on a change; update it with `UPDATE_API_SNAPSHOT=1` only when you meant it.
 - Before a query that reads a whole table: `docs/database-reads.md`.
 - Tests: `npx vitest run tests/<name>.test.ts` (convex-test, no backend needed).
+- Changing `rooms.ts`, `lib/rooms.ts` or `invites.ts`: run `node scripts/check-party-model.mjs` (`.agents/skills/verify-party-room/`).
 
 ## Simkl
 
@@ -19,6 +20,9 @@ A mistake here can delete watch history that Simkl can't restore. Read `docs/sim
 - A pull never overrides a change still waiting in the outbox: `pending(ctx, profileId, key)` guards each kind
   (`list:<id>`, `status:<id>`, `rate:<id>`, `watched:<id>:...`, `unwatch:<id>`). A new kind of change needs its key
   checked in the pull too.
+- Known bug, reproduced as a `test.fails` in `tests/simkl.test.ts` ("a plan in flight, unplanned, failed and planned
+  again"): an unplan deletes an in-flight `plan` row, so a failed send leaves nothing to retry. Only the old
+  `addToWatchlist` queues `plan` today; app saves go as `status`.
 - The sender claims a batch (`inFlight`) before the request. Editing a claimed row makes a new row, so a late answer
   can't delete the newer change.
 - Never call Simkl from a cron or a timer: the client id gets suspended. Syncs run when someone opens Krida.
