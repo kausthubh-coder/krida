@@ -6,7 +6,7 @@ change under `android/` needs a new build.
 The page is the whole UI, drawn edge to edge. The app tells it the status bar, navigation bar and cutout sizes
 (`--android-inset-*`, which `src/styles.css` turns into `--inset-*`), because WebView's own `env(safe-area-inset-*)`
 is 0 on some versions and real on others. The app adds what a page can't reach, through `window.KridaAndroid`
-(`Bridge.kt`; the page's side is `src/ui/android.ts`, null in a browser): real screen brightness and media volume for the player's
+(`Bridge.kt`; the page's side is `src/platform/android.ts`, null in a browser): real screen brightness and media volume for the player's
 swipes, volume keys that show Krida's own meter, haptics, the landscape lock, keep-screen-on, picture in picture,
 back closing sheets, Krida links and the icon's Search and Library shortcuts opening in the app. A new bridge
 method only works once the site that calls it is deployed, so ship the web side before handing out an APK that needs

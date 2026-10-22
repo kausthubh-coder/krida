@@ -1,5 +1,5 @@
 import type { Screen } from "../../convex/lib/rank";
-import { desktopApp } from "../data/desktop";
+import { can } from "../platform/can";
 
 /**
  * Whether this screen is showing HDR right now: false on an SDR screen, and on an HDR one with HDR switched off in
@@ -8,4 +8,4 @@ import { desktopApp } from "../data/desktop";
  */
 export const currentScreen = (): Screen =>
   // Krida for Windows plays HDR files in mpv, which maps them to an SDR screen properly: it takes them as they are.
-  desktopApp() || matchMedia("(dynamic-range: high)").matches ? "hdr" : "sdr";
+  can.playNatively() || matchMedia("(dynamic-range: high)").matches ? "hdr" : "sdr";

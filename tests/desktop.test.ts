@@ -4,7 +4,7 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { api } from "../convex/_generated/api";
 import schema from "../convex/schema";
 import { sha256 } from "../convex/lib/auth";
-import type { DesktopApp } from "../src/data/desktop";
+import type { DesktopApp } from "../src/platform/desktop";
 import { MpvVideo, type MpvMessage } from "../src/features/player/desktop";
 
 const modules = import.meta.glob(["../convex/**/*.ts", "../convex/**/*.js", "!../convex/**/*.d.ts"]);

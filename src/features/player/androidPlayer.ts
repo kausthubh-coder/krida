@@ -1,7 +1,7 @@
-// The player inside Krida's Android app: what the phone does for it (src/ui/android.ts). Nothing here runs in a
+// The player inside Krida's Android app: what the phone does for it (src/platform/android.ts). Nothing here runs in a
 // browser.
 import { useEffect, useState } from "react";
-import { android, onAndroid } from "../../ui/android";
+import { android, onAndroid } from "../../platform/android";
 import { chosenScreenBrightness, type TouchLevel } from "./touch";
 
 /**

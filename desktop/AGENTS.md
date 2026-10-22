@@ -9,7 +9,7 @@ building, releasing, testing quietly.
 - `src-tauri/src/main.rs`: the window, which pages stay inside the app, the `BRIDGE` script that sets
   `window.kridaDesktop` (`version`, `home`, `fullscreen`) and makes the page's full screen the window's.
 - `src-tauri/src/mpv.rs`: starts mpv, talks to it over a named pipe, the `mpv_*` commands, the `mpv` events.
-- The page's side: `src/data/desktop.ts` (is this the app?) and `src/features/player/desktop.ts` (mpv in place of
+- The page's side: `src/platform/desktop.ts` (is this the app?) and `src/features/player/desktop.ts` (mpv in place of
   `<video>`).
 - Every command and event both sides share: `docs/bridge.md`. Rename one on both sides in one commit.
 

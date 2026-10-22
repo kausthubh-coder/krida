@@ -1,4 +1,4 @@
-import { android, type Haptic } from "./android";
+import { android, type Haptic } from "../platform/android";
 
 /**
  * A short tap of the phone's motor, for a gesture that took: a long press, a seek, a pinch snapping. In the Android

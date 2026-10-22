@@ -7,13 +7,14 @@ import { useUpdateProfile } from "../../data/profile";
 import { LANGUAGE_CHOICES } from "../../ui/format";
 import { Avatar, Button, cx } from "../../ui/ui";
 import { useSolidSurfaces } from "../../ui/surfaces";
-import { canFullscreen, toggleFullscreen, useFullscreen } from "../../ui/fullscreen";
+import { toggleFullscreen, useFullscreen } from "../../ui/fullscreen";
 import { useInstall } from "../../ui/install";
 import { Field, Section, Select, Switch } from "./settingsParts";
 import { NameField, PasswordForm } from "./profileFields";
 import { SimklConnection } from "./simklSettings";
 import { Ratings } from "./ratingsSettings";
 import { HomeRows } from "./homeRowsSettings";
+import { can } from "../../platform/can";
 
 const HUES: { hue: number; name: string }[] = [
   { hue: 28, name: "Orange" },
@@ -169,7 +170,7 @@ export function SettingsPage() {
           checked={solid}
           onChange={setSolid}
         />
-        {canFullscreen() && (
+        {can.fullscreen() && (
           <Switch
             label="Full screen"
             hint="Krida fills the screen, without the browser's bars, on every page. Press F to switch it, Esc to leave."

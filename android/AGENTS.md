@@ -9,7 +9,7 @@ landscape lock, keeping the screen on, picture in picture, Back, the bars' sizes
 - `app/src/main/java/tv/krida/app/MainActivity.kt`: the WebView, edge to edge; insets; player mode; Back;
   picture in picture; volume keys; Krida links. `emit(...)` sends events to the page.
 - `app/src/main/java/tv/krida/app/Bridge.kt`: `window.KridaAndroid`, the methods the page calls.
-- The page's side: `src/ui/android.ts` (the type, events, Back, insets), `src/features/player/androidPlayer.ts`,
+- The page's side: `src/platform/android.ts` (the type, events, Back, insets), `src/features/player/androidPlayer.ts`,
   `src/features/player/touch.ts`, `src/ui/haptics.ts`, `src/ui/fullscreen.ts`.
 - Every name both sides share, with the version that added it: `docs/bridge.md`.
 

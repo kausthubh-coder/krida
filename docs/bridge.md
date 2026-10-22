@@ -13,12 +13,12 @@ Rules:
 
 ## Android: `window.KridaAndroid`
 
-Kotlin: `android/app/src/main/java/tv/krida/app/Bridge.kt`. TypeScript: the `Bridge` type in `src/ui/android.ts`.
+Kotlin: `android/app/src/main/java/tv/krida/app/Bridge.kt`. TypeScript: the `Bridge` type in `src/platform/android.ts`.
 
 | Method | Since | Called from | What it does |
 | --- | --- | --- | --- |
 | `version(): string` | 1.0 | nothing yet | The app's version name. Not in the TypeScript type. |
-| `insets(): string` | 1.1 | `src/ui/android.ts` | JSON `{top, right, bottom, left}` in CSS px. Missing in 1.0. |
+| `insets(): string` | 1.1 | `src/platform/android.ts` | JSON `{top, right, bottom, left}` in CSS px. Missing in 1.0. |
 | `haptic(kind)` | 1.0 | `src/ui/haptics.ts` | `tick`, `detent`, `press`, `confirm`, `reject` |
 | `getBrightness(): number` | 1.0 | `src/features/player/touch.ts` | 0 to 1 |
 | `setBrightness(level)` | 1.0 | `touch.ts`, `androidPlayer.ts` | 0 to 1 |
@@ -33,7 +33,7 @@ Kotlin: `android/app/src/main/java/tv/krida/app/Bridge.kt`. TypeScript: the `Bri
 | `enterPictureInPicture()` | 1.0 | `androidPlayer.ts` | |
 
 Events, app to page: a `krida-android` `CustomEvent` on `window` (`emit` in `MainActivity.kt`, `onAndroid` in
-`src/ui/android.ts`). `detail.type` is one of:
+`src/platform/android.ts`). `detail.type` is one of:
 
 | `type` | Fields | When |
 | --- | --- | --- |
@@ -42,7 +42,7 @@ Events, app to page: a `krida-android` `CustomEvent` on `window` (`emit` in `Mai
 | `pip` | `on` | Picture in picture opened or closed |
 | `media` | `action`: `toggle` or `pause` | The small window's button; leaving the app |
 
-Hooks the page sets for the app: `window.kridaBack()` (`src/ui/android.ts`) answers the Back button. True means the
+Hooks the page sets on `window` for the app: `kridaBack()` (`src/platform/android.ts`) answers the Back button. True means the
 page used it (closed a sheet, left full screen); false lets the app go back a page.
 
 Page CSS: the app's insets become `--android-inset-*`, which `src/styles.css` turns into `--inset-*`. Use `--inset-*`,
@@ -51,7 +51,7 @@ never `env(safe-area-inset-*)`: the WebView reports env() as 0 on some versions.
 ## Windows: `window.kridaDesktop` and Tauri
 
 Rust: `desktop/src-tauri/src/main.rs` (the `BRIDGE` script and `generate_handler!`) and `desktop/src-tauri/src/mpv.rs`
-(the commands). TypeScript: `src/data/desktop.ts` and `src/features/player/desktop.ts`.
+(the commands). TypeScript: `src/platform/desktop.ts` and `src/features/player/desktop.ts`.
 
 `window.kridaDesktop`, set by the `BRIDGE` script: `version`, `home` (the start page), `fullscreen(on)`.
 `window.__TAURI__` lends `core.invoke` and `event.listen`.

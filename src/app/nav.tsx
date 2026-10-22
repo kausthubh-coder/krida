@@ -24,11 +24,12 @@ import { useLiquidLens } from "../ui/lens";
 import { usePrefetchPlace } from "../data/prefetch";
 import { useAnchorRect } from "../ui/anchor";
 import { onProduction } from "../data/backend";
-import { canFullscreen, toggleFullscreen, useFullscreen } from "../ui/fullscreen";
+import { toggleFullscreen, useFullscreen } from "../ui/fullscreen";
 import { Avatar, cx, IconButton, Kbd } from "../ui/ui";
 import { Wordmark } from "../ui/wordmark";
 import { canGoBack } from "../ui/history";
 import { tick } from "../ui/haptics";
+import { can } from "../platform/can";
 
 const links = [
   { to: "/", id: "home", label: "Home", icon: HouseIcon, end: true },
@@ -415,7 +416,7 @@ function ProfileMenu() {
               <MenuItem icon={<GearSixIcon />} onClick={() => go("/settings")}>
                 Settings
               </MenuItem>
-              {canFullscreen() && (
+              {can.fullscreen() && (
                 <MenuItem
                   icon={fullscreen ? <CornersInIcon /> : <CornersOutIcon />}
                   shortcut="F"

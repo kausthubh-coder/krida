@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useAction } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
-import { desktopApp, type DesktopApp } from "../../data/desktop";
+import { desktopApp, type DesktopApp } from "../../platform/desktop";
 
 /** What the app reports from mpv (desktop/src-tauri/src/mpv.rs): a property that changed, or an event. */
 export type MpvMessage = {
