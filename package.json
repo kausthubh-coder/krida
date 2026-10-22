@@ -16,7 +16,8 @@
     "check:ci": "npm run build && npm run typecheck && npm run lint && npm test && node scripts/vercel-build.test.mjs && node scripts/delete-convex-preview.test.mjs && node scripts/check-merge-integration.mjs && node scripts/check-boundaries.ts && node scripts/check-colors.ts && node scripts/check-docs.ts && node scripts/hooks/no-kill-by-name.test.mjs",
     "doctor": "node scripts/doctor.mjs",
     "regress": "node scripts/regress/run.ts",
-    "qa": "node scripts/qa.ts"
+    "qa": "node scripts/qa.ts",
+    "mutate": "node scripts/mutate.mjs"
   },
   "dependencies": {
     "@fontsource-variable/fraunces": "^5.3.0",
@@ -34,6 +35,7 @@
   },
   "devDependencies": {
     "@edge-runtime/vm": "^5.0.0",
+    "@stryker-mutator/core": "^10.0.0",
     "@tailwindcss/vite": "^4.3.3",
     "@types/node": "^24.13.3",
     "@types/react": "^19.2.18",

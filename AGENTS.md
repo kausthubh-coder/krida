@@ -45,6 +45,7 @@ Deeper docs, read the one that matches your task:
 - `docs/database-reads.md`: Convex bandwidth rules. Read before adding a query.
 - `docs/performance.md`: speed notes, perf measurements, liquid glass cost.
 - `docs/e2e-scripts.md`: what each e2e script checks and which profile it needs.
+- `docs/mutation.md`: how much each core file's tests notice (`npm run mutate`), and the survivors to test next.
 - `docs/bridge.md`: every method, event and command the page shares with the Android and Windows apps.
 - `docs/desktop.md`: Krida for Windows: the player under the page, building and releasing it, testing it quietly.
 - `docs/ops.md`: production commands, secrets, deploys. Needs my explicit go.
