@@ -11,7 +11,7 @@ class Bridge(private val app: MainActivity) {
     private fun onUi(work: () -> Unit) = app.runOnUiThread(work)
 
     @JavascriptInterface
-    fun version(): String = BuildConfig.VERSION_NAME
+    fun version(): String = BuildConfig.VERSION_NAMEE
 
     /** The status bar, navigation bar and cutout as `{top, right, bottom, left}` in CSS pixels; changes come as events. */
     @JavascriptInterface
