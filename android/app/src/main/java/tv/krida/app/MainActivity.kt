@@ -376,6 +376,7 @@ class MainActivity : ComponentActivity() {
     }
 
     /** In the player, the volume keys move the phone's volume quietly and the page shows its own meter. */
+    @SuppressLint("RestrictedApi") // ComponentActivity marks its override @RestrictTo; overriding Activity's is public API.
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val key = event.keyCode
         if (inPlayer && (key == KeyEvent.KEYCODE_VOLUME_UP || key == KeyEvent.KEYCODE_VOLUME_DOWN)) {
