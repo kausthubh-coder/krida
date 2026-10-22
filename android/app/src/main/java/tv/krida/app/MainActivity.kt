@@ -21,6 +21,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.util.Log
 import android.util.Rational
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
@@ -397,6 +398,7 @@ class MainActivity : ComponentActivity() {
      * Upright, a film is a strip across the middle of the screen.
      */
     fun setPlayer(on: Boolean) {
+        Log.i("Krida", "player ${if (on) "on" else "off"}")
         inPlayer = on
         requestedOrientation =
             if (on) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
