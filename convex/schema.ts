@@ -145,15 +145,15 @@ export const switchRequestValidator = v.object({
 export const outboxOpValidator = v.union(v.literal("watched"), v.literal("plan"), v.literal("unplan"), v.literal("rate"),
   v.literal("status"), v.literal("unwatch"));
 
-export const introValidator = v.object({ start: v.number(), end: v.number(), source: v.string() });
-export const viewingStateValidator = v.union(trackedStatusValidator, v.literal("rewatching"));
-
 /** One of a file's own subtitle tracks, as TorBox lists it. */
 export const subtitleTrackValidator = v.object({
   language: v.optional(v.string()),
   title: v.optional(v.string()),
   codec: v.optional(v.string()),
 });
+
+export const introValidator = v.object({ start: v.number(), end: v.number(), source: v.string() });
+export const viewingStateValidator = v.union(trackedStatusValidator, v.literal("rewatching"));
 
 /** Whether a device's screen is showing HDR right now (CSS `dynamic-range`). */
 export const screenValidator = v.union(v.literal("sdr"), v.literal("hdr"));
