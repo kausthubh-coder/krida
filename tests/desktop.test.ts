@@ -4,7 +4,7 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { api } from "../convex/_generated/api";
 import schema from "../convex/schema";
 import { sha256 } from "../convex/lib/auth";
-import { desktopAtLeast, type DesktopApp } from "../src/data/desktop";
+import { desktopAtLeast, type DesktopApp } from "../src/platform/desktop";
 import type { FrameLight } from "../src/features/player/bars";
 import { MpvVideo, mpvFits, mpvTrims, type MpvMessage } from "../src/features/player/desktop";
 import type { Fit } from "../src/features/player/touch";

@@ -2,6 +2,7 @@ import { useEffect, useMemo } from "react";
 import { useQuery } from "convex-helpers/react/cache/hooks";
 import type { OptionalRestArgsOrSkip } from "convex/react";
 import { getFunctionName, type FunctionArgs, type FunctionReference, type FunctionReturnType } from "convex/server";
+import { STORAGE } from "./storageKeys";
 
 /*
  * The last result of a few big queries (Home's rows, the Library), kept in localStorage so opening Krida shows
@@ -12,7 +13,7 @@ import { getFunctionName, type FunctionArgs, type FunctionReference, type Functi
  * per build: this module's URL carries the bundle's hash, and a new build may read a result differently.
  */
 
-const PREFIX = "krida.q.";
+const PREFIX = STORAGE.queryPrefix;
 const BUILD = hash(import.meta.url);
 // localStorage holds about 5 MB per site; a result bigger than this isn't worth the parse on every open.
 const MAX_CHARS = 1_500_000;

@@ -8,6 +8,7 @@ import type { Doc } from "../../convex/_generated/dataModel";
 import { SYNCED, type Synced } from "../../convex/lib/synced";
 import { CONVEX_URL } from "./backend";
 import { useAuthed } from "./session";
+import { STORAGE } from "./storageKeys";
 
 /*
  * This profile's own tables (Simkl history, statuses, Plan to watch, scores, plays), kept in the browser. Opening Krida reads
@@ -38,7 +39,7 @@ type Copy = { version: number; cursor: number; tables: Tables };
 // ---------------------------------------------------------------------------------------------
 // IndexedDB: one record per profile and backend.
 
-const DB = "krida-sync";
+const DB = STORAGE.syncDatabase;
 function database(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const open = indexedDB.open(DB, 1);

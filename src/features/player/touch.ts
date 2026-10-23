@@ -1,13 +1,14 @@
 // The player on a phone: taps, double taps, holds, swipes, drags and pinches on the picture, turning sideways, and
 // the lock screen.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { android } from "../../ui/android";
-import { canFullscreen, isPhone, leavePlayerLandscape, unlockOrientation } from "../../ui/fullscreen";
+import { android } from "../../platform/android";
+import { isPhone, leavePlayerLandscape, unlockOrientation } from "../../ui/fullscreen";
 import { episodeLabel } from "../../ui/format";
 import { detent, tick } from "../../ui/haptics";
 import { pointIn } from "../../ui/sideways";
 import type { Media } from "../play";
 import type { FramePreview } from "./framePreview";
+import { can } from "../../platform/can";
 
 /** How far one tap on a side of the picture seeks, the same as the buttons and the arrow keys. */
 const STEP = 10;
@@ -44,7 +45,7 @@ export type Flash = { kind: "zoom" | "speed"; text: string };
 let brightness = 0.5;
 /** The filter for a brightness level: 0 is a fifth of the light, the middle as it comes, the top half again. */
 export const brightnessFilter = (level: number) =>
-  android || level === 0.5 ? undefined : `brightness(${level < 0.5 ? 0.2 + 1.6 * level : 1 + (level - 0.5)})`;
+  can.setScreenBrightness() || level === 0.5 ? undefined : `brightness(${level < 0.5 ? 0.2 + 1.6 * level : 1 + (level - 0.5)})`;
 
 /**
  * In the Android app the drag sets the screen's own brightness instead, and the phone's media volume, as MX Player
@@ -71,7 +72,7 @@ let chosenFit: Fit = "fit";
 /** iPhones fix a page's volume at full and leave it to the phone's buttons. */
 let settableVolume: boolean | undefined;
 function canSetVolume() {
-  if (android) return true;
+  if (can.setDeviceVolume()) return true;
   if (settableVolume === undefined) {
     const probe = document.createElement("audio");
     probe.volume = 0.5;
@@ -463,7 +464,7 @@ let turned = false;
  */
 export function useAutoRotate(playing: boolean) {
   useEffect(() => {
-    if (!canFullscreen() || !isPhone() || !screen.orientation) return;
+    if (!can.fullscreen() || !isPhone() || !screen.orientation) return;
     const onTurn = () => {
       const sideways = screen.orientation.type.startsWith("landscape");
       if (sideways && playing && !document.fullscreenElement) {

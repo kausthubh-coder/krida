@@ -1,11 +1,12 @@
 import { useSyncExternalStore } from "react";
+import { STORAGE } from "../data/storageKeys";
 
 /**
  * Solid surfaces: glass becomes the plain overlay colour, for anyone who finds it hard to read or wants the GPU
  * back. Browsers only offer prefers-reduced-transparency in Chromium, so Krida has its own switch. It's kept per
  * device, because it's about the screen and the machine, not the profile.
  */
-const KEY = "krida.surfaces";
+const KEY = STORAGE.surfaces;
 const listeners = new Set<() => void>();
 
 const read = () => {

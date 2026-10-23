@@ -1,13 +1,6 @@
 import { useEffect, useSyncExternalStore } from "react";
-import { android } from "./android";
-
-/**
- * Full screen is the whole app, not just the player: the page itself goes full screen, so it stays that way from
- * Home to a title to the player and back, and the Party panel and toasts still show over the picture. Browsers
- * only allow it from a click or a key, so it can't carry over to the next visit. iPhones can't do it at all. The
- * Android app has no browser bars to hide, and its player is always full screen (useAndroidWatching).
- */
-export const canFullscreen = () => !android && document.fullscreenEnabled === true;
+import { android } from "../platform/android";
+import { can } from "../platform/can";
 
 const subscribe = (l: () => void) => {
   document.addEventListener("fullscreenchange", l);
@@ -60,7 +53,7 @@ export function toggleFullscreen({ landscape = false } = {}) {
 /** F from anywhere outside the player (which has its own) switches full screen, as it does there. */
 export function useFullscreenShortcut() {
   useEffect(() => {
-    if (!canFullscreen()) return;
+    if (!can.fullscreen()) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.repeat || e.metaKey || e.ctrlKey || e.altKey || e.key.toLowerCase() !== "f") return;
       if (document.querySelector("dialog[open]")) return;
@@ -83,7 +76,7 @@ let forPlayer = false;
  * turns itself instead (sideways.ts).
  */
 export function enterPlayerLandscape() {
-  if (!isPhone() || !canFullscreen() || document.fullscreenElement) return;
+  if (!isPhone() || !can.fullscreen() || document.fullscreenElement) return;
   void document.documentElement
     .requestFullscreen({ navigationUI: "hide" })
     .then(() => {

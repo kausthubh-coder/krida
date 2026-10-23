@@ -86,6 +86,9 @@ try {
 const browser = existsSync("node_modules/playwright-core") ? (await import("./lib/browser.ts")).findBrowser() : undefined;
 report(browser ? "PASS" : "FAIL", "Browser", browser?.name ?? "no Chrome and no Playwright Chromium; install Chrome, or run node node_modules/playwright-core/cli.js install chromium");
 
+const ffmpeg = spawnSync("ffmpeg", ["-version"], { stdio: "ignore" }).status === 0;
+report(ffmpeg ? "PASS" : "WARN", "ffmpeg", ffmpeg ? "installed" : "missing: npm run regress and the player scripts make their test video with it; install ffmpeg");
+
 const fetched = spawnSync("git", ["fetch", "origin"], { encoding: "utf8", timeout: 30_000 });
 if (fetched.status !== 0) {
   console.log("WARN origin/main: git fetch failed; behind count unknown");

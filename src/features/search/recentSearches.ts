@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
+import { STORAGE } from "../../data/storageKeys";
 
-const KEY = "krida.recentSearches";
+const KEY = STORAGE.recentSearches;
 const listeners = new Set<() => void>();
 let recent: string[] = read();
 

@@ -21,6 +21,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.util.Log
 import android.util.Rational
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
@@ -110,7 +111,7 @@ class MainActivity : ComponentActivity() {
         setContentView(root)
 
         // The page runs edge to edge, under the status bar, the navigation bar and a camera cutout, and keeps its
-        // content clear of them itself from the sizes it's given here (src/ui/android.ts sets --android-inset-*).
+        // content clear of them itself from the sizes it's given here (src/platform/android.ts sets --android-inset-*).
         // WebView's own env(safe-area-inset-*) is 0 on some versions and the real sizes on others, so the page is
         // told once, by the app. Only the keyboard shrinks the page, so a field stays above it.
         ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
@@ -376,6 +377,7 @@ class MainActivity : ComponentActivity() {
     }
 
     /** In the player, the volume keys move the phone's volume quietly and the page shows its own meter. */
+    @SuppressLint("RestrictedApi") // ComponentActivity marks its override @RestrictTo; overriding Activity's is public API.
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val key = event.keyCode
         if (inPlayer && (key == KeyEvent.KEYCODE_VOLUME_UP || key == KeyEvent.KEYCODE_VOLUME_DOWN)) {
@@ -396,6 +398,7 @@ class MainActivity : ComponentActivity() {
      * Upright, a film is a strip across the middle of the screen.
      */
     fun setPlayer(on: Boolean) {
+        Log.i("Krida", "player ${if (on) "on" else "off"}")
         inPlayer = on
         requestedOrientation =
             if (on) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED

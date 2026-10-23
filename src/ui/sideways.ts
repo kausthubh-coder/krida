@@ -1,6 +1,6 @@
 import { useLayoutEffect, useSyncExternalStore } from "react";
-import { android } from "./android";
 import { isPhone } from "./fullscreen";
+import { can } from "../platform/can";
 
 /**
  * Watching is always sideways on a phone. Where the phone can be turned for us (Android, in full screen) it is;
@@ -21,7 +21,7 @@ const subscribe = (onChange: () => void) => {
  * turns the phone itself the moment the room opens (useAndroidWatching).
  */
 export function useSideways(active: boolean) {
-  const turned = useSyncExternalStore(subscribe, upright) && active && isPhone() && !android;
+  const turned = useSyncExternalStore(subscribe, upright) && active && isPhone() && !can.turnThePhone();
   useLayoutEffect(() => {
     if (!turned) return;
     document.documentElement.dataset.sideways = "";

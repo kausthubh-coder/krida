@@ -2,7 +2,11 @@
 
 Plan, October 11, 2026.
 
-**Status:** steps 6, 1 + 4 and 2 + 3 are built, apart from the shared `titleAliases` table (aliases come from Simkl
+**Status (checked October 22): partial.** Merged in #52 on October 11. Still open from "What's left": anime
+episodes sent by IMDb id (the code has no `use_tvdb_anime_seasons`), the shared `titleAliases` table, and episodes
+across ids. Step 5 and the smaller items weren't rechecked.
+
+**Status (October 11):** steps 6, 1 + 4 and 2 + 3 are built, apart from the shared `titleAliases` table (aliases come from Simkl
 only for now). The cleanup is written but not yet run on prod. Step 5 and episode mapping are next. See "What's left"
 at the end.
 

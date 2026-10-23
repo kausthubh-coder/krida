@@ -3,7 +3,7 @@ package tv.krida.app
 import android.webkit.JavascriptInterface
 
 /**
- * What the page can ask of the phone, as `window.KridaAndroid` (src/ui/android.ts is the page's side). WebView calls
+ * What the page can ask of the phone, as `window.KridaAndroid` (src/platform/android.ts is the page's side). WebView calls
  * these on its own thread: anything that touches the window goes through `onUi`; reads of a setting answer at once.
  * Levels are 0 to 1 both ways.
  */

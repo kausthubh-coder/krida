@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef } from "react";
 import { useLocation, useNavigationType } from "react-router";
+import { STORAGE } from "../data/storageKeys";
 
 /*
  * Back and Forward return to where you were on that page; following a link starts at the top.
@@ -7,7 +8,7 @@ import { useLocation, useNavigationType } from "react-router";
  * keeps positions by history entry (location.key) itself.
  */
 
-const STORE = "krida.scroll";
+const STORE = STORAGE.scroll;
 const KEEP = 50;
 // Pages fill in from Convex and the search cache a moment after they mount.
 const WAIT_MS = 3000;

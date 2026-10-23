@@ -38,7 +38,8 @@ if (command === "up") {
     });
     providersPid = providers.child.pid;
     await waitFor("the stand-in providers", () => providers.output().includes("providers http"), 120_000, providers);
-    const standIns = providerEnv(/providers (\S+)/.exec(providers.output())![1]);
+    const providersUrl = /providers (\S+)/.exec(providers.output())![1]!;
+    const standIns = providerEnv(providersUrl);
     setBackendEnv(repo, join(dir, "backend"), standIns);
     const profiles = await seed(backend.url, backend.adminKey);
     const port = Number(process.env.PORT) || await freePort();
@@ -53,7 +54,7 @@ if (command === "up") {
     });
     vitePid = vite.child.pid;
     await waitFor("the dev server", () => vite.output().includes("ready http"), 60_000, vite);
-    const session: QaSession = { url: `http://127.0.0.1:${port}`, convexUrl: backend.url, siteUrl: backend.siteUrl, profiles, pids: { backend: backend.pid, vite: vitePid, providers: providersPid }, tree: repo };
+    const session: QaSession = { url: `http://127.0.0.1:${port}`, convexUrl: backend.url, siteUrl: backend.siteUrl, providersUrl, profiles, pids: { backend: backend.pid, vite: vitePid, providers: providersPid }, tree: repo };
     writeFileSync(SESSION_FILE, `${JSON.stringify(session, null, 2)}\n`);
     console.log(`\nKrida is up at ${session.url}`);
     for (const p of profiles) console.log(`  profile ${p.name}, password ${p.password}`);

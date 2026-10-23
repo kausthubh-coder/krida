@@ -17,7 +17,7 @@ import { startRefraction } from "./ui/refraction";
 import { applySurfaces } from "./ui/surfaces";
 import { startKeyboardRepair } from "./ui/keyboard";
 import { startInstallPrompt } from "./ui/install";
-import { startAndroid } from "./ui/android";
+import { startAndroid } from "./platform/android";
 import { useNewBuildNotice, useOfflineNotice, useOnline } from "./ui/appStatus";
 import { ProfileGate, Settings, ConnectSimkl } from "./features/settings";
 import { JoinTemporary, InviteListener, PartyUIProvider, PartyProvider, PartyDock } from "./features/party";

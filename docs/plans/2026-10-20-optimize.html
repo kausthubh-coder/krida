@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Give the apps a typed seam and tests</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #fafaf9; --text: #1c1c1e; --muted: #57575d; --line: #dcdcd8;
+  --accent: #1f5fbf; --good: #23703a; --warn: #855700; --bad: #a3271f;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #161618; --text: #e8e8ea; --muted: #a8a8ae; --line: #34343a;
+    --accent: #8ab6ff; --good: #7fd39a; --warn: #e6b65c; --bad: #ff8d84;
+  }
+}
+html { background: var(--bg); color: var(--text); }
+body { margin: 0; font: 1.0625rem/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+main { max-width: 46rem; margin: 0 auto; padding: 2.5rem 1.25rem 4rem; }
+h1 { font-size: 2rem; line-height: 1.15; margin: 0 0 .6rem; text-wrap: balance; }
+h2 { font-size: 1.375rem; margin: 2.6rem 0 .6rem; text-wrap: balance; }
+p, li, figcaption { max-width: 60ch; text-wrap: pretty; }
+p { margin: .5rem 0; }
+.lede, .note, figcaption { color: var(--muted); }
+code, .hash { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: .9em; }
+.hash { color: var(--muted); }
+ol.asks > li { margin: .45rem 0; }
+ol.asks b { color: var(--accent); }
+table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+th, td { text-align: left; vertical-align: top; padding: .45rem .7rem .45rem 0; border-bottom: 1px solid var(--line); }
+th { font-weight: 600; color: var(--muted); }
+td.num, th.num { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+td.id { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.wrap { overflow-x: auto; }
+details { border-top: 1px solid var(--line); }
+details:last-of-type { border-bottom: 1px solid var(--line); }
+summary { padding-block: .75rem; cursor: pointer; font-weight: 600; }
+details[open] { padding-bottom: .9rem; }
+details h3 { font-size: 1.0625rem; margin: 1.2rem 0 .3rem; }
+.ok { color: var(--good); font-weight: 600; }
+.no { color: var(--bad); font-weight: 600; }
+.mid { color: var(--warn); font-weight: 600; }
+figure { margin: 1.2rem 0; display: grid; grid-template-columns: 8rem 1fr; gap: 1rem; align-items: start; }
+figure img { width: 8rem; height: auto; border-radius: .6rem; border: 1px solid var(--line); }
+.status { color: var(--muted); border-block: 1px solid var(--line); padding: .5rem 0; margin-top: 1.2rem; }
+@media (max-width: 40rem) { figure { grid-template-columns: 1fr; } h1 { font-size: 1.75rem; } }
+@media print {
+  :root { color-scheme: light; --bg: #fff; --text: #000; --muted: #444; --line: #ccc; }
+  h2, h3 { break-after: avoid; } table, figure { break-inside: avoid; }
+}
+</style>
+</head>
+<body>
+<main>
+<h1>Give the apps a typed seam and tests</h1>
+<p class="lede">The web code is well tested. The Windows and Android apps have no tests, aren't in CI, and talk to the page through names nothing checks.</p>
+
+<ul>
+  <li><b>34 places</b> in the web code branch on the platform, with no single owner.</li>
+  <li><b>0 checks</b> run on the Kotlin or Rust code. <code>verify-krida</code> never mentions either app.</li>
+  <li><b>21 of the 30 commits</b> since 10-20 fix party timing or state. Each is tested in the one order that broke.</li>
+  <li><b>T3's device hub works.</b> It drove Krida on your Pixel emulator and read the buttons inside the app.</li>
+</ul>
+
+<p><b>Answer by number:</b></p>
+<ol class="asks">
+  <li><b>Which items?</b> My default is Q1–Q4, then M1–M5. The deep items wait.</li>
+  <li><b>How far the platform split goes:</b> typed contracts only (default), adapters too, or packages.</li>
+  <li><b>Devin:</b> start on the device hub, then use Devin for Android within your plan's usage. It can't run Windows apps for you yet.</li>
+  <li><b>The formal check:</b> party room state (default, where the bugs are now) or the Simkl outbox (rarer bugs, but they can't be undone).</li>
+  <li><b>May I read prod Convex logs</b> (read-only) before D3 deletes old functions?</li>
+</ol>
+<p class="status">Status, 2026-10-22: Q1 to Q4 and M1 to M5 are built on <span class="hash">t3/agent-ready-repo-plan</span> (PR #68, not merged). Results: <code>docs/plans/2026-10-22-optimize-report.html</code>. D1 to D4 wait.</p>
+
+<h2>Done means these numbers move</h2>
+<div class="wrap"><table>
+<thead><tr><th scope="col">Check, fixed before any change</th><th scope="col" class="num">Today</th><th scope="col" class="num">Target</th></tr></thead>
+<tbody>
+<tr><td>10 old bugs, reverted, caught by a test</td><td class="num">0*</td><td class="num">8</td></tr>
+<tr><td>Bridge names checked against Kotlin and Rust</td><td class="num">0</td><td class="num">all</td></tr>
+<tr><td>Fresh agent redoes 5 past tasks: tool calls to first right edit</td><td class="num">measure</td><td class="num">lower</td></tr>
+<tr><td>Regress, <code>npm run check</code>, <code>perf.mjs</code></td><td class="num">green</td><td class="num">same</td></tr>
+</tbody></table></div>
+<p class="note">* None of the 10 fixes came with an automated test. I'll confirm by reverting each first.</p>
+<details><summary>The 10 bugs and the 5 replay tasks</summary>
+<p>Each bug is reverted on a scratch branch. A new test must fail there and pass on the fix.</p>
+<ul>
+<li><span class="hash">36584e2</span> Android insets counted twice on a Pixel</li>
+<li><span class="hash">fd10115</span> phone not sideways during the stream wait or between episodes</li>
+<li><span class="hash">137b699</span> next episode dropped the landscape lock</li>
+<li><span class="hash">ccf62a9</span> a friend whose device clock is off showed as away</li>
+<li><span class="hash">618a55c</span> drift correction pulled 2× speed back to 1×</li>
+<li><span class="hash">25a80ae</span> unchanged Simkl entries rewritten on every sync</li>
+<li><span class="hash">9505b4a</span> the dock's Browse button did nothing</li>
+<li><span class="hash">069c4db</span> the party menu closed on its own clicks in Safari and Firefox</li>
+<li><span class="hash">1497fd7</span> clicking a subtitle paused the video</li>
+<li><span class="hash">a4dad31</span> Enter in the nav opened an empty Search grid</li>
+</ul>
+<p>Replay tasks start at each commit's parent with only its request: <span class="hash">36584e2</span>, <span class="hash">fd10115</span>, <span class="hash">6f8ffdb</span>, <span class="hash">7677094</span> and <span class="hash">b64c651</span>. Five is a small sample, so it's a signal, not proof.</p>
+</details>
+
+<h2>The plan, best value first</h2>
+<div class="wrap"><table>
+<thead><tr><th scope="col"></th><th scope="col">What changes</th><th scope="col">Proof it worked</th></tr></thead>
+<tbody>
+<tr><td class="id">Q1</td><td>Fix drifted docs, plus a check that doc paths exist</td><td>Check fails today, then passes</td></tr>
+<tr><td class="id">Q2</td><td>Build and lint both apps in CI</td><td>A broken Kotlin line fails CI</td></tr>
+<tr><td class="id">Q3</td><td>Fix 6 tests that pass on empty results</td><td>Each fails on a null stub</td></tr>
+<tr><td class="id">Q4</td><td>Short guides in the folders agents reopen</td><td>Replay tasks need fewer steps</td></tr>
+<tr><td class="id">M1</td><td>One <code>src/platform/</code> with typed bridge contracts</td><td>Renaming a Kotlin method fails a test</td></tr>
+<tr><td class="id">M2</td><td>Android flows on the device hub, in <code>verify-krida</code></td><td>Catches <span class="hash">36584e2</span>, <span class="hash">fd10115</span></td></tr>
+<tr><td class="id">M3</td><td>TLA+ model of party room state</td><td>Finds <span class="hash">4b33638</span> with the fix removed</td></tr>
+<tr><td class="id">M4</td><td>Property tests on parsing, ranking, ids, status</td><td>Each fails on a planted bug</td></tr>
+<tr><td class="id">M5</td><td>Mutation score with Stryker, run by hand</td><td>A baseline per file</td></tr>
+<tr><td class="id">M6</td><td>Dropped: main now tests quick skips (<code>skipping.test.ts</code>)</td><td>Landed in <span class="hash">d08ad5a</span></td></tr>
+<tr><td class="id">D1</td><td>Party-in-player as one module</td><td>Regress unchanged</td></tr>
+<tr><td class="id">D2</td><td>Shared read model in one folder</td><td>Regress unchanged</td></tr>
+<tr><td class="id">D3</td><td>Delete about 20 dead Convex functions</td><td>Logs show no calls</td></tr>
+<tr><td class="id">D4</td><td>Regress in CI, if free minutes allow</td><td>A visual change fails CI</td></tr>
+</tbody></table></div>
+<details><summary>Each item in detail</summary>
+<h3>Q1. Docs</h3>
+<p>Correct AGENTS.md lines 88, 91 and 111. Add Android, Windows, <code>features/play</code> and the frames path to architecture.md, which 102 changed files have outrun since 10-15. Mark both old plans done or partial.</p>
+<h3>Q2. Apps in CI</h3>
+<p>A Gradle debug build and lint for <code>android/</code>; <code>cargo check</code>, clippy and test for <code>desktop/</code>. Jobs run only when those folders change, since Windows runners use free minutes twice as fast.</p>
+<h3>Q3. Weak tests</h3>
+<p>Start with <code>simkl.test.ts:352</code> and <code>searchUi.test.ts:39</code>.</p>
+<h3>Q4. Agent guides</h3>
+<p>Short notes in <code>android/</code>, <code>desktop/</code>, <code>src/features/player/</code> and the Simkl code. One list of the bridge's methods and events, and one file for the 16 <code>krida.*</code> storage keys.</p>
+<h3>M1. Platform folder</h3>
+<p>It answers "can this device do X": full screen, rotation, brightness, volume, haptics, picture in picture, Back, insets, the native player. A test reads <code>Bridge.kt</code> and <code>mpv.rs</code> and fails when a name differs from TypeScript.</p>
+<p>Options: (a) contracts and detection only, my default; (b) also move the player's platform branches into adapters; (c) separate packages. I'd skip (c), because two shells around one site don't need it. Old bridge methods stay, since installed APKs still call them.</p>
+<h3>M2. Android on the device hub</h3>
+<p>A debug APK pointed at the QA app (<code>-PkridaUrl</code> and <code>adb reverse</code>), then scripted flows. The flows: sign in as QA, open a title, play sideways, Back closes a sheet, insets on a Pixel. <code>e2e-desktop</code> joins <code>verify-krida</code> for Windows, run quietly.</p>
+<h3>M3. Party room model</h3>
+<p>The actors are the host, the guests, their devices, late requests and a sleeping laptop. The state covers the host handoff, invites, switch requests, the room clock and the press stamps. Since 10-20, 21 commits fixed one bad order each here (<span class="hash">8939ce9</span>, <span class="hash">6f0a143</span>, <span class="hash">c77f870</span>, <span class="hash">d55f1fd</span>, <span class="hash">4b33638</span>…). The model checks every order up to a bound, and it leaves a project skill for rechecking room changes.</p>
+<p>The alternative is the Simkl outbox, where a mistake deletes watch history Simkl can't restore. It may also hide a live bug: save in flight, unsave, the send fails, save again, and Simkl never gets the title. I traced this but haven't run it. I'll reproduce it in a test whichever target you pick.</p>
+<h3>M4 and M5. Test strength</h3>
+<p>fast-check on source ranking, release-name parsing, title ids, watch status (browser and server must agree), stats and tag round trips. Stryker gives each a mutation score.</p>
+<h3>M6. Dropped</h3>
+<p>Main replaced the skip logic with <code>skipping.ts</code>, and its tests drive quick presses through fake timers.</p>
+<h3>Deep items</h3>
+<p>One step at a time, with regress green after each. D1 breaks the party/play and home/title import loops and shrinks party's 33 exports. D2 moves the 9 <code>convex/lib</code> files the browser imports behind a boundary rule.</p>
+<p>Every diff gets <code>/no-comments</code>. A mistake an agent repeats goes through <code>/correct</code>.</p>
+</details>
+
+<h2>Where the app tests run</h2>
+<figure>
+<img src="2026-10-20-optimize-device-hub.webp" alt="Krida's Who's watching screen on the Pixel 9 Pro emulator" width="360" height="803">
+<figcaption>Krida 1.1 on <code>krida-pixel9pro</code> through the device hub. It read "Who's watching?" and both profile buttons from inside the WebView. I didn't sign in, and uninstalled it after.</figcaption>
+</figure>
+<div class="wrap"><table>
+<thead><tr><th scope="col">Where</th><th scope="col">Android</th><th scope="col">Windows app</th></tr></thead>
+<tbody>
+<tr><td>Device hub, laptop</td><td><span class="ok">yes</span>, tried today</td><td>no, phones only</td></tr>
+<tr><td>Laptop scripts</td><td>through the hub</td><td><span class="ok">yes</span>, <code>e2e-desktop</code></td></tr>
+<tr><td>Devin cloud</td><td><span class="mid">yes</span>, software-drawn</td><td><span class="no">no</span>, Enterprise only</td></tr>
+<tr><td>GitHub Actions</td><td>build and lint</td><td>build and test</td></tr>
+</tbody></table></div>
+<details><summary>Devin: what fits, with sources</summary>
+<ul>
+<li><b>Android:</b> an emulator from a saved setup, driven by adb or clicks, with recorded videos. It draws in software, so it suits screens and flows, not playback smoothness. <a href="https://docs.devin.ai/onboard-devin/environment/android-emulation">Docs</a>, <a href="https://cognition.com/blog/android-emulator">announced 2026-05-13</a>.</li>
+<li><b>Mac:</b> Macs with the iPhone Simulator. Krida has no iPhone app, so this only helps Safari and home-screen checks like <span class="hash">6568793</span>. <a href="https://docs.devin.ai/onboard-devin/environment/macos-support">Docs</a>.</li>
+<li><b>Windows:</b> beta for Enterprise and Dedicated customers only. <a href="https://cognition.com/blog/devin-is-getting-a-windows-pc">Cognition blog</a>.</li>
+<li><b>Models:</b> GPT-6 Astra, Sol and Luna are in Devin Desktop and the CLI. Cloud gets them in its model mix or as previews. <a href="https://devin.ai/blog/gpt-6-astra">Devin blog</a>.</li>
+<li><b>Setup:</b> the saved setup can run <code>CLOUD=1 node scripts/cloud.mjs</code>, which already prepares a bare Linux machine with no production keys. Kitsu probably blocks it, as it does Claude's cloud.</li>
+<li><b>Cost:</b> usage units at about $2.25 each past your plan. The API's <code>max_acu_limit</code> caps each run.</li>
+<li><b>My take:</b> write the Android flows as scripts first (M2). The same scripts then run on the hub or on Devin.</li>
+</ul>
+</details>
+
+<h2>Scope and risks</h2>
+<p><b>Out:</b> new features, an iPhone app, a monorepo split, and any write to production.</p>
+<details><summary>4 risks and the answer to each</summary>
+<ul>
+<li><b>The seam move quietly breaks a shell.</b> The contract test and hub flows run before and after.</li>
+<li><b>Installed APKs call old method names.</b> Old methods stay, and the contract test lists them.</li>
+<li><b>The model drifts from the code.</b> Its runs replay as convex-test steps.</li>
+<li><b>Free CI minutes run out.</b> App jobs run only when their folders change.</li>
+</ul>
+</details>
+
+<h2>Evidence</h2>
+<details><summary>Platform: 34 branches, full screen toggled in 4 places</summary>
+<ul>
+<li><b>Android, 15 places:</b> haptics, install, full screen, rotation, brightness and volume (<code>touch.ts:190-198</code>), picture in picture (<code>androidPlayer.ts</code>), insets (<code>styles.css:122</code>).</li>
+<li><b>Windows, 7:</b> mpv in place of the video element (<code>Player.tsx:73</code>), HLS off, and a see-through page set in 3 places. Plain browser checks make up the other 12.</li>
+<li><b>Names nothing checks:</b> <code>KridaAndroid</code>, the <code>krida-android</code> event, <code>kridaBack</code>, and the four <code>mpv_*</code> commands. Kotlin's <code>version()</code> is missing from the TypeScript type.</li>
+<li><b>Doubles:</b> Esc/Back handled 3 times, orientation by 4 mechanisms, two picture-in-picture paths, two lists of in-app links.</li>
+<li><b>Size:</b> 552 lines of Kotlin, 478 of Rust. Each app commit touched 7 to 11 folders.</li>
+</ul></details>
+<details><summary>Tests: 506 pass in 84 s; where 41 earlier bugs would have been caught</summary>
+<p>Main added 75 tests since 10-20, mostly in <code>partyRooms.test.ts</code>. None touch the Android or Windows code. The table covers the 41 bugs from before 10-20.</p>
+<div class="wrap"><table>
+<thead><tr><th scope="col">Cheapest test that would have caught it</th><th scope="col" class="num">Bugs</th></tr></thead>
+<tbody>
+<tr><td>Unit test</td><td class="num">10</td></tr>
+<tr><td>Backend test (convex-test)</td><td class="num">10</td></tr>
+<tr><td>Race or ordering check</td><td class="num">7</td></tr>
+<tr><td>Browser end-to-end</td><td class="num">5</td></tr>
+<tr><td>Screenshot regress</td><td class="num">3</td></tr>
+<tr><td>Property test</td><td class="num">2</td></tr>
+<tr><td>Android or Windows app</td><td class="num">2</td></tr>
+<tr><td>Nothing reasonable</td><td class="num">3</td></tr>
+</tbody></table></div>
+<p>16 of the 41 fixes came with no test. No React component is rendered in any test, and 11 of the 12 <code>/api</code> endpoints are untested.</p>
+<p>Regress takes 32 snapshots but isn't in CI. It only catches changes from HEAD.</p></details>
+<details><summary>Structure: five modules no folder names</summary>
+<ul>
+<li><b>Library read model:</b> <code>convex/library.ts</code> and <code>src/data/mine.ts</code> change together in 10 commits.</li>
+<li><b>Party inside the player:</b> <code>party/panels.tsx</code> and <code>player/Player.tsx</code>, 12 commits.</li>
+<li><b>Shell:</b> nav, main, lens and styles. <b>Poster card:</b> Home and Title, 16 commits. <b>Frames:</b> <code>server/torbox</code>, the Worker, <code>framePreview</code>.</li>
+<li><b>Hotspots:</b> <code>schema.ts</code> (37 commits, 631 lines), <code>Player.tsx</code> (35, 540), <code>simkl.ts</code> (22, 853).</li>
+<li><b>Dead code:</b> 37 public Convex functions have no caller in the repo; about 20 look truly dead.</li>
+</ul></details>
+<details><summary>Past agent chats: thin, so low weight</summary>
+<p>78 short sessions, Oct 7–20, with a median of 18 tool calls before the first edit. Corrections you gave twice:</p>
+<ul>
+<li>said done without checking the changed screen;</li>
+<li>asked instead of doing the next step;</li>
+<li>tested an easier thing than the real one;</li>
+<li>worked from an old base;</li>
+<li>added changes nobody asked for;</li>
+<li>explained too densely.</li>
+</ul>
+<p>On Android you asked twice for real brightness and volume, and twice for watching to stay sideways. These shape M2 and Q4 but set nothing alone.</p></details>
+</main>
+<script>
+addEventListener("beforeprint", () => document.querySelectorAll("details").forEach((d) => { d.dataset.wasOpen = d.open; d.open = true; }));
+addEventListener("afterprint", () => document.querySelectorAll("details").forEach((d) => (d.open = d.dataset.wasOpen === "true")));
+</script>
+</body>
+</html>

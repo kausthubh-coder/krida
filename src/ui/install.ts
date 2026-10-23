@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { android } from "./android";
+import { android } from "../platform/android";
 
 /**
  * Krida on the home screen, as an app. Chrome and Edge (Android, desktop) offer it with `beforeinstallprompt`, which

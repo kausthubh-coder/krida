@@ -16,6 +16,7 @@ import ewBrother from "./sounds/ew-brother.mp3";
 import metalPipe from "./sounds/metal-pipe.mp3";
 import fahh from "./sounds/fahh.mp3";
 import emotionalDamage from "./sounds/emotional-damage.mp3";
+import { STORAGE } from "../../data/storageKeys";
 
 /**
  * Party reactions are meme sounds. The emoji is what's sent and what floats over the picture, so a
@@ -46,7 +47,7 @@ const byEmoji = new Map<string, (typeof REACTIONS)[number]>(REACTIONS.map((r) =>
 const GAIN = 0.7;
 
 /** Sounds are per device: one of you can mute them without muting the other. */
-const PREF_KEY = "krida.reactionSounds";
+const PREF_KEY = STORAGE.reactionSounds;
 const soundsOn = () => localStorage.getItem(PREF_KEY) !== "off";
 
 function useReactionSoundsPref() {

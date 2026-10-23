@@ -145,6 +145,9 @@ describe("watch-status menu and library", () => {
   test("removing an unsent planned title cancels its status write and clears the selection", async () => {
     const { t, rows } = await fixture();
     await t.mutation(api.library.setStatus, { token, item: movie, state: "plantowatch" });
+    expect(await rows()).toMatchObject([{ op: "status", item: { status: "plantowatch" } }]);
+    expect((await t.query(api.library.statusFor, { token, id: movie.id })).state).toBe("plantowatch");
+    expect((await t.query(api.library.overview, { token, separateStatuses: true })).list).toMatchObject([{ id: movie.id }]);
     await t.mutation(api.library.toggle, { token, item: { type: movie.type, name: movie.name, imdbId: movie.id }, saved: false });
     expect(await rows()).toEqual([]);
     expect((await t.query(api.library.statusFor, { token, id: movie.id })).state).toBeNull();
@@ -357,6 +360,12 @@ describe("ratings", () => {
       { ...movie, externalId: 123, status: "completed", rating: 10, ratedAt: now - 1000 },
     ] });
     expect(await t.query(api.feedback.forTitle, { token, id: movie.id })).toBeNull();
+    const sent = await t.run(async (ctx) => (await ctx.db.query("syncOutbox").collect()).map((o) => o._id));
+    await t.mutation(internal.simkl.settle, { profileId, sent, retry: [] });
+    await t.mutation(internal.simkl.applyEntries, { profileId, entries: [
+      { ...movie, externalId: 123, status: "completed", rating: 10, ratedAt: now + 60_000 },
+    ] });
+    expect(await t.query(api.feedback.forTitle, { token, id: movie.id })).toBe("love");
   });
 
   test("a ratings-only HTTP pull cannot change the watchlist or tracked status", async () => {
@@ -872,5 +881,30 @@ describe("Still watching", () => {
     expect(await still(f.t)).toEqual([shows[1].id, shows[2].id]);
     await f.t.mutation(api.library.setStatus, { token, item: shows[0], state: "watching" });
     expect(await still(f.t)).toEqual(shows.map((s) => s.id));
+  });
+});
+
+describe("the outbox with a send in flight", () => {
+  test("a save from the app, in flight, unsaved, failed and saved again still reaches Simkl", async () => {
+    const { t, profileId, rows } = await fixture();
+    const item = { type: movie.type, name: movie.name, imdbId: movie.id };
+    await t.mutation(api.library.toggle, { token, item, saved: true });
+    const claimed = await t.mutation(internal.simkl.claimDue, { profileId, now: now + 50_000 });
+    await t.mutation(api.library.toggle, { token, item, saved: false });
+    await t.mutation(internal.simkl.settle, { profileId, sent: [], retry: claimed.map((r) => r._id) });
+    await t.mutation(api.library.toggle, { token, item, saved: true });
+    expect((await rows()).map((r) => [r.op, r.item.status])).toEqual([["status", "plantowatch"]]);
+  });
+
+  test.fails("a plan in flight, unplanned, failed and planned again still reaches Simkl", async () => {
+    const { t, profileId, rows } = await fixture();
+    const item = { id: movie.id, type: movie.type, name: movie.name };
+    await t.run(async (ctx) => await enqueue(ctx, profileId, "plan", item));
+    const claimed = await t.mutation(internal.simkl.claimDue, { profileId, now: now + 50_000 });
+    expect(claimed).toMatchObject([{ op: "plan" }]);
+    await t.run(async (ctx) => await enqueue(ctx, profileId, "unplan", item));
+    await t.mutation(internal.simkl.settle, { profileId, sent: [], retry: claimed.map((r) => r._id) });
+    await t.run(async (ctx) => await enqueue(ctx, profileId, "plan", item));
+    expect((await rows()).map((r) => r.op)).toEqual(["plan"]);
   });
 });

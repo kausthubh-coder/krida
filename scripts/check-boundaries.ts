@@ -3,12 +3,13 @@
 // Keeps the vertical slices honest, so a change that looks right from one file is right for the whole app:
 // - a feature (src/features/<name>/), and the app shell (src/app/, src/main.tsx), import a feature only through its
 //   index.ts, which lists exactly what the rest of the app uses from it;
-// - shared code (src/ui/, src/data/) never imports a feature;
+// - shared code (src/ui/, src/data/, src/platform/) never imports a feature, and src/platform/ imports nothing else from src/;
 // - shared/ and convex/lib/ never import React, the web app or Vercel code, so other platforms can reuse them;
 // - only the Simkl outbox (convex/lib/simklOutbox.ts) builds a /sync/history/remove request, which deletes a title with
 //   every play: built from partial data elsewhere, it wiped real history three times (080d1e6, 450dbdd, 1cda4f7);
 // - a page loaded after start-up (a feature's page.ts) is imported nowhere else;
-// - icons use only the weights the build keeps (regular, bold, fill).
+// - icons use only the weights the build keeps (regular, bold, fill);
+// - every name kept in browser storage is in src/data/storageKeys.ts.
 // --fix rewrites a deep import of another feature to its index.ts, then rebuilds every feature's index.ts from what
 // the rest of the app imports from it.
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
@@ -44,7 +45,7 @@ const relSpec = (from: string, to: string) => {
 const featureOf = (p: string) => /^src\/features\/([^/]+)\//.exec(rel(p))?.[1];
 const isIndex = (p: string) => /^src\/features\/[^/]+\/index\.ts$/.test(rel(p));
 const IMPORT = /(\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)(["'])([^"']+)\2/g;
-const checked = () => [resolve("src/main.tsx"), ...walk("src/app"), ...walk("src/features"), ...walk("src/ui"), ...walk("src/data"), ...walk("shared"), ...walk("convex/lib")];
+const checked = () => [resolve("src/main.tsx"), ...walk("src/app"), ...walk("src/features"), ...walk("src/ui"), ...walk("src/data"), ...walk("src/platform"), ...walk("shared"), ...walk("convex/lib")];
 
 const problems: string[] = [];
 let rewritten = 0;
@@ -60,6 +61,10 @@ for (const file of checked()) {
     }
     if (!spec.startsWith(".")) return match;
     const target = resolveImport(file, spec);
+    if (here.startsWith("src/platform/") && target && !rel(target).startsWith("src/platform/")) {
+      problems.push(`${here} imports ${rel(target)}: src/platform only describes the device and the apps, so the rest of the app can depend on it. Move the code that needs ${rel(target)} out of src/platform.`);
+      return match;
+    }
     const theirs = target && featureOf(target);
     if (!target || !theirs || theirs === mine) return match;
     if (!mine && !here.startsWith("src/app/") && here !== "src/main.tsx") {
@@ -156,6 +161,13 @@ for (const file of walk("src")) {
   const weight = /["'](thin|light|duotone)["']/.exec(source)?.[1];
   if (weight)
     problems.push(`${rel(file)} uses the "${weight}" icon weight, which the build drops. Use regular, bold or fill, or add it to ICON_WEIGHTS in vite.config.ts.`);
+}
+
+for (const file of walk("src")) {
+  if (rel(file) === "src/data/storageKeys.ts") continue;
+  const key = /["'`](krida[.:][\w.:-]*|krida-(?:sync|previews)\b)/.exec(readFileSync(file, "utf8"))?.[1];
+  if (key)
+    problems.push(`${rel(file)} names the storage key "${key}". Add it to STORAGE in src/data/storageKeys.ts and use it from there.`);
 }
 
 // Vercel's Hobby plan deploys at most 12 functions, one per file in api/; a 13th builds and then fails to deploy.

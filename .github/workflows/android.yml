@@ -1,0 +1,36 @@
+name: Android app
+
+on:
+  pull_request:
+    paths: ["android/**", ".github/workflows/android.yml"]
+  push:
+    branches: [main]
+    paths: ["android/**", ".github/workflows/android.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Lint, and a debug APK that opens the QA app (scripts/e2e-android.ts)
+        run: ./gradlew --no-daemon assembleDebug lintDebug -PkridaUrl=http://localhost:5551
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-debug-qa
+          path: |
+            android/app/build/outputs/apk/debug/app-debug.apk
+            android/app/build/reports/lint-results-debug.html

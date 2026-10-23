@@ -4,8 +4,8 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { ArrowClockwiseIcon, ArrowLeftIcon, CornersOutIcon, FastForwardIcon, FilmStripIcon, PlayIcon, WarningCircleIcon } from "@phosphor-icons/react";
 import { api } from "../../../convex/_generated/api";
 import { useAuthed } from "../../data/session";
-import { android } from "../../ui/android";
-import { canFullscreen, toggleFullscreen as toggleAppFullscreen, useFullscreen } from "../../ui/fullscreen";
+import { android } from "../../platform/android";
+import { toggleFullscreen as toggleAppFullscreen, useFullscreen } from "../../ui/fullscreen";
 import { Button, cx, IconButton, Spinner } from "../../ui/ui";
 import type { Media } from "../play";
 import { ReactionLayer, SITE, type Member, type RoomData, type UpNext } from "../party";
@@ -30,6 +30,7 @@ import { brightnessFilter, FITS, useAutoRotate, useFitScale, useMediaSession, us
 import { useAutoStart, useHlsStream, useLasting, useVideoState } from "./useVideo";
 import { mpvFits, mpvTrims, useBarsState, useDesktopStream, useMpvVideo, useTrimBars } from "./desktop";
 import { episodeLabel } from "../../ui/format";
+import { can } from "../../platform/can";
 
 /**
  * The player. Each part of what it does is a hook in this folder (the stream and the element, presence and
@@ -197,7 +198,7 @@ export function Player({
   // The whole app goes full screen, so the Party panel and toasts stay on screen and it lasts after you leave.
   // A phone turns sideways with it. iPhones only let the video itself go full screen, and turn it themselves.
   const toggleFullscreen = useCallback(() => {
-    if (canFullscreen()) toggleAppFullscreen({ landscape: true });
+    if (can.fullscreen()) toggleAppFullscreen({ landscape: true });
     else if (!android) (video as HTMLVideoElement & { webkitEnterFullscreen?: () => void })?.webkitEnterFullscreen?.();
   }, [video]);
 

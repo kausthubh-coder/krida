@@ -209,6 +209,7 @@ describe("didn't watch it", () => {
     const { t, profileId, tracked, outbox } = await fixture();
     await t.run(async (ctx) => { const c = (await ctx.db.query("connections").collect())[0]; await ctx.db.patch(c._id, { writeBack: false }); });
     await tracked({ id: movie.id, name: movie.name, lastWatchedAt: now - 86_400_000 });
+    expect((await t.query(api.library.overview, { token, separateStatuses: true })).watched.map((w) => w.id)).toEqual([movie.id]);
     await t.mutation(api.library.markUnwatched, { token, item: movie });
     expect(await outbox()).toEqual([]);
     expect((await t.query(api.library.overview, { token, separateStatuses: true })).watched).toEqual([]);

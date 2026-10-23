@@ -21,16 +21,20 @@ Tailwind v4 on the front, Convex for what has to sync, Vercel functions for publ
 | `convex/functions.ts` | The only place mutations are built from |
 | `api/`, `server/` | Vercel functions for public data (search, ratings, artwork, rows, recommender); `api/` is one file per endpoint |
 | `workers/frames/` | The Cloudflare Worker that serves the timeline's keyframes (`docs/ops.md`) |
-| `android/` | The Android app: the live site in a WebView plus a bridge to the phone (`src/ui/android.ts`). Building, signing, testing: `android/README.md` |
+| `android/` | The Android app: the live site in a WebView plus a bridge to the phone (`src/platform/android.ts`). Building, signing, testing: `android/README.md` |
 | `desktop/` | Krida for Windows: a Tauri shell around the live site, with mpv playing the picture (`docs/desktop.md`) |
 | `shared/` | Plain TypeScript used by the browser, Convex and Vercel (TMDB, MDBList, IMDb, tags, taste) |
 | `src/features/<name>/` | One folder per thing a person does: `home`, `title`, `search`, `library`, `play`, `player`, `party`, `trailers`, `settings`. Each has an `index.ts`; other features import only that |
 | `src/app/` | The shell: nav and dock, kept pages (`Pages.tsx`), scroll memory, not-found |
+| `src/platform/` | What the device can do (`can.ts`) and the typed contracts with the Android and Windows apps (`android.ts`, `desktop.ts`; `docs/bridge.md`). Imports nothing else from `src/` |
 | `src/ui/` | The design system: `ui.tsx` (Button, IconButton…), artwork, rails, sheets, glass, scores, sounds |
-| `src/data/` | What every feature reads: session, backend URL, `/api` client (`api.ts`), the synced copy of a profile's tables (`sync.tsx`, `mine.ts`, `rows.ts`) |
+| `src/data/` | What every feature reads: session, backend URL, `/api` client (`api.ts`), the synced copy of a profile's tables (`sync.tsx`, `mine.ts`, `rows.ts`), every browser storage key (`storageKeys.ts`) |
 | `src/styles.css` | Tokens (oklch), liquid glass, card sizes |
 | `tests/` | vitest with convex-test, `tests/*.test.ts` |
 | `scripts/` | Playwright e2e and screenshot scripts, `doctor.mjs`, `perf.mjs`, `usage.mjs` |
+
+Folders with their own `AGENTS.md`, read it before changing anything there: `android/`, `desktop/`, `convex/` (and
+Simkl), `src/features/player/`.
 
 Deeper docs, read the one that matches your task:
 
@@ -41,6 +45,8 @@ Deeper docs, read the one that matches your task:
 - `docs/database-reads.md`: Convex bandwidth rules. Read before adding a query.
 - `docs/performance.md`: speed notes, perf measurements, liquid glass cost.
 - `docs/e2e-scripts.md`: what each e2e script checks and which profile it needs.
+- `docs/mutation.md`: how much each core file's tests notice (`npm run mutate`), and the survivors to test next.
+- `docs/bridge.md`: every method, event and command the page shares with the Android and Windows apps.
 - `docs/desktop.md`: Krida for Windows: the player under the page, building and releasing it, testing it quietly.
 - `docs/ops.md`: production commands, secrets, deploys. Needs my explicit go.
 
@@ -86,9 +92,10 @@ rerun it if you're unsure.
 - Backend on dev: `npx convex dev` (writes `.env.local`); push once with `npx convex dev --once --typecheck enable`
   Every worktree shares dev, so a push replaces the functions another branch pushed. Push only for backend changes.
 - Doctor: `npm run doctor` (deps match the lockfile, `.env.local` points at dev, `/api` keys, port, a browser, how
-  far behind `origin/main`). Run it first in a new worktree and whenever anything looks off; `-- --fix` copies a
+  far behind `origin/main`, this worktree's own backend and the `.claude/skills` link). Run it first in a new worktree and whenever anything looks off; `-- --fix` copies a
   missing `.env.local` from the main checkout.
-- Dev: `PORT=5174 npm run dev` (port from `PORT`, default 5173, fails if taken).
+- Dev: `npm run dev` serves this checkout on the port `npm run setup` picked for it (in `.krida.local/worktree.json`);
+  `PORT=…` overrides it.
 - QA app: `npm run qa -- up` runs this checkout on a throwaway local Convex backend with two seeded QA profiles and
   prints the URL; `npm run qa -- down` stops it. Scripts in `scripts/` find it through `.qa/session.json`.
 - Regression gate: `npm run regress` walks every screen on `HEAD` and on your working tree and fails if anything a
@@ -108,7 +115,8 @@ rerun it if you're unsure.
 - Playback, Simkl and anything else needing provider keys can't run on the local backend: make a disposable QA
   profile on dev (`npx convex run profiles:add`, name like `Ratings-QA-x`), run the matching script from `scripts/`,
   then remove the profile. `docs/e2e-scripts.md` lists the scripts.
-- For UI changes, take a screenshot of the result. For speed changes, compare with a `main` build using `scripts/perf.mjs`.
+- For UI changes, take a screenshot of the result. For speed changes, compare with a `main` build using `scripts/perf.mjs`
+  (it needs `npx vite build` first and `KRIDA_QA_TOKEN` from a disposable `Perf-QA` dev profile).
 - Tests assert exact results. Never edit or delete a test to make it pass; if the test is wrong, say so and why.
 - A skipped check is not a pass. Report what you ran, what you saw and what you did not check.
 
@@ -134,14 +142,20 @@ Most rules fail a check when broken. The rest are judgment, so they're written h
 | Every public Convex function has validators; none is removed or changes its arguments (the live frontend calls them) | `tests/apiSnapshot.test.ts` (update with `UPDATE_API_SNAPSHOT=1` only on purpose) |
 | No cron calls Simkl | `tests/apiSnapshot.test.ts` |
 | Relative imports in `shared/`, `server/`, `api/` name their `.js` file | `tsc` with Node resolution (`tsconfig.api.json`) |
-| A feature imports another only through its `index.ts`; `src/ui` and `src/data` never import a feature; `shared/` and `convex/lib/` never import React or the web app | `scripts/check-boundaries.ts` (`--fix` rewrites imports and rebuilds each `index.ts`) |
+| A feature imports another only through its `index.ts`; `src/ui`, `src/data` and `src/platform` never import a feature, and `src/platform` imports nothing else from `src/`; `shared/` and `convex/lib/` never import React or the web app | `scripts/check-boundaries.ts` (`--fix` rewrites imports and rebuilds each `index.ts`) |
 | Only the Simkl outbox (`convex/lib/simklOutbox.ts`) builds a request that removes Simkl history | `scripts/check-boundaries.ts` |
+| Every key kept in browser storage is in `src/data/storageKeys.ts` | `scripts/check-boundaries.ts` |
+| Party room promises (late presses, host handoff, invites, switch requests, sleeping laptops) hold in every order | `node scripts/check-party-model.mjs` (skill `verify-party-room`; CI job "Party model" when room code changes) |
+| Every bridge name matches `Bridge.kt`, `MainActivity.kt`, `main.rs` and `mpv.rs`, and no shipped Android method goes | `tests/platformContract.test.ts` |
 | At most 12 endpoints in `api/` (Vercel's free plan deploys no more; a 13th fails the deploy) | `scripts/check-boundaries.ts` |
 | Colors come from the tokens in `src/styles.css`; the brand has no hue | `scripts/check-colors.ts` |
+| Every path a doc names exists; `docs/architecture.md` names every code folder and feature | `scripts/check-docs.ts` |
 | Tests assert exact values | oxlint jest rules on `tests/` (no `toBeDefined`, `toBeTruthy`, bare `toThrow()`…) |
 | What people see doesn't change unless you meant it to | `npm run regress` |
+| Seven bugs that came back once stay fixed (search, subtitles, party presence and menu, speed, next episode) | `node scripts/e2e-old-bugs.ts`, `e2e-player-touch`, `e2e-next-fullscreen` on the QA app; run them when you change those features |
 | Functions that wipe data refuse production | `convex/lib/deployment.ts` and its tests |
 | Scripts drive only a local app, as QA profiles | `scripts/lib/qa.ts` (`baseUrl`, `assertQaProfile`) |
+| Stop a process by the PID you captured, never by name or pattern (it matches your own shell and other threads' servers) | Claude Code hook `scripts/hooks/no-kill-by-name.mjs` in `.claude/settings.json` |
 | Lint warnings don't grow | `--max-warnings` in `npm run lint`; lower the cap when you remove some |
 
 Judgment, not checked:

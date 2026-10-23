@@ -157,6 +157,7 @@ describe("edges", () => {
     await tracked({ status: "watching", watched: "1:1-5", watchedEpisodes: 5, lastWatchedAt: now - 1000 });
     await tracked({ externalId: 2, id: "kitsu:2", name: "Season 2" });
     await save(true);
+    expect((await table("library")).map((r) => r.imdbId)).toEqual([imdb]);
     // Whatever the save sent has landed, so the unsave can't just cancel it.
     await t.mutation(internal.simkl.settle, { profileId, sent: (await table("syncOutbox")).map((o) => o._id), retry: [] });
     await save(false);
