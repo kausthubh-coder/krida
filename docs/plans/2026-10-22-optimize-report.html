@@ -52,8 +52,9 @@ details p, details li, ol.ask li { max-width: 59ch; }
 <h2>Every check on main still passes</h2>
 <div class="wrap"><table>
 <tr><th>Check</th><th>Main</th><th>Branch</th></tr>
-<tr><td><code>npm run check</code></td><td>green, 506 tests</td><td class="good">green, 545 tests + 4 known failures</td></tr>
+<tr><td><code>npm run check</code></td><td>green, 506 tests</td><td class="good">green, 577 tests + 4 known failures</td></tr>
 <tr><td>Regression gate vs main</td><td></td><td class="good">33 of 33 screens same</td></tr>
+<tr><td>QA-app e2e scripts</td><td>11 of 19 pass</td><td class="good">the same 11, plus e2e-old-bugs; the other 8 fail on both (no TMDB keys or YouTube here)</td></tr>
 <tr><td>PR CI (check, Android, Windows, Vercel)</td><td>no app builds</td><td class="good">all pass</td></tr>
 <tr><td>Party model, 4 checks</td><td>none</td><td class="good">pass, 20 s</td></tr>
 <tr><td>JS and CSS, brotli</td><td class="n">465,756 B</td><td class="n">466,217 B (+0.1%)</td></tr>
