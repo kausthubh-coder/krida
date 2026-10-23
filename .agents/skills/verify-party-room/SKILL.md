@@ -18,7 +18,8 @@ node scripts/check-party-model.mjs playback   # one check
 node scripts/check-party-model.mjs playback --without 4b33638   # the code as before that fix: must FAIL
 ```
 
-Needs Java 17+ (`java -version`). The script downloads the pinned TLA+ tools (1.8.0, checked by SHA-256) to
+Needs Java 17+ (`java -version`). The script downloads the pinned TLA+ tools (1.7.4, checked by SHA-256; not 1.8.0, a
+pre-release whose file upstream replaces) to
 `~/.cache/tla/` once, runs each check as its own child with a 10-minute limit and a 400 MB heap, keeps TLC's state
 files in `.artifacts/tlc/` (never `/tmp`, which can be memory) and deletes them after. Never start or stop TLC by hand.
 

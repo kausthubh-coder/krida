@@ -7,8 +7,8 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const TLA_VERSION = "1.8.0";
-const TLA_SHA256 = "5bd7b64db99ae4c6c35f290de5e809c0ee41af43f8699cf696099ffb6452b1e2";
+const TLA_VERSION = "1.7.4";
+const TLA_SHA256 = "936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88";
 const FIXES = ["4b33638", "8939ce9", "6f0a143", "c77f870", "d55f1fd"];
 const CHECKS = ["playback", "presence-host", "presence-rooms", "invites"];
 const LIMIT_MS = 10 * 60_000;
@@ -39,7 +39,7 @@ for (const check of chosen.length ? chosen : CHECKS) {
   const cfg = join(meta, `${check}.cfg`);
   writeFileSync(cfg, config);
   const started = Date.now();
-  const r = spawnSync("java", ["-XX:+UseParallelGC", "-Xmx400m", "-cp", jar, "tlc2.TLC", "-workers", "2", "-deadlock", "-noGenerateSpecTE",
+  const r = spawnSync("java", ["-XX:+UseParallelGC", "-Xmx400m", "-cp", jar, "tlc2.TLC", "-workers", "2", "-deadlock",
     "-metadir", meta, "-config", cfg, "PartyRoom.tla"],
   { cwd: dir, encoding: "utf8", timeout: LIMIT_MS, killSignal: "SIGKILL", maxBuffer: 256 * 1024 * 1024 });
   rmSync(meta, { recursive: true, force: true });
