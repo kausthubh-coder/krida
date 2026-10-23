@@ -11,9 +11,6 @@ import { chosenScreenBrightness, type TouchLevel } from "./touch";
  */
 export function useAndroidWatching() {
   useEffect(() => {
-    if (!android) return;
-    android.setPlayer(true);
-    return () => android?.setPlayer(false);
   }, []);
 }
 
@@ -27,6 +24,12 @@ export function useAndroidPlayer({ video, paused, togglePlay }: { video: HTMLVid
   const [pip, setPip] = useState(false);
 
   // A brightness you chose carries on to the next episode, whose player is a new one.
+  useEffect(() => {
+    if (!android) return;
+    android.setPlayer(true);
+    return () => android?.setPlayer(false);
+  }, []);
+
   useEffect(() => {
     const chosen = chosenScreenBrightness();
     if (android && chosen !== null) android.setBrightness(chosen);
