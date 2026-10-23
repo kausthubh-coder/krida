@@ -6,12 +6,14 @@
 
 /** Each command `mpv.rs` defines and `main.rs` registers, with its arguments. */
 export type DesktopCommands = {
+  mpv_frame_light: { level: number };
   mpv_load: { url: string; start: number; paused: boolean; aid?: number; title?: string };
   mpv_seek: { time: number };
   mpv_set: { name: string; value: unknown };
   mpv_stop: undefined;
 };
 export const DESKTOP_COMMANDS = {
+  mpv_frame_light: ["level"],
   mpv_load: ["url", "start", "paused", "aid", "title"],
   mpv_seek: ["time"],
   mpv_set: ["name", "value"],

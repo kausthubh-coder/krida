@@ -23,6 +23,8 @@ export const STORAGE = {
   reactionSounds: "krida.reactionSounds",
   /** localStorage: prefix of "1" once a profile dismissed Home's Make it yours card, `krida.makeItYours.<profile id>`. */
   makeItYoursPrefix: "krida.makeItYours.",
+  /** localStorage: "on" or "off" for trimming black bars built into films (Krida for Windows). */
+  trimBars: "krida.trimBars",
   /** sessionStorage: scroll positions per page, for Back. */
   scroll: "krida.scroll",
   /** sessionStorage: "open" or "closed" for the party panel. */

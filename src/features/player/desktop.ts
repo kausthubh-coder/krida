@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import { useAction } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
+import { STORAGE } from "../../data/storageKeys";
 import { desktopApp, desktopAtLeast, type DesktopApp } from "../../platform/desktop";
 import { cropOf, LIT_LEVEL, look, NOTHING_SEEN, type Finding, type FrameLight } from "./bars";
 import type { Fit } from "./touch";
@@ -410,12 +411,11 @@ export const mpvFits = () => desktopAtLeast("0.1.1");
 /** The app can look at the picture and crop it from 0.1.2, so trimming black bars starts there. */
 export const mpvTrims = () => desktopAtLeast("0.1.2");
 
-const TRIM_KEY = "krida.trimBars";
 /** Whether to trim black bars built into films: on unless switched off, remembered on this computer. */
 export function useTrimBars() {
-  const [on, setOn] = useState(() => localStorage.getItem(TRIM_KEY) !== "off");
+  const [on, setOn] = useState(() => localStorage.getItem(STORAGE.trimBars) !== "off");
   const set = useCallback((to: boolean) => {
-    localStorage.setItem(TRIM_KEY, to ? "on" : "off");
+    localStorage.setItem(STORAGE.trimBars, to ? "on" : "off");
     setOn(to);
   }, []);
   return [on, set] as const;

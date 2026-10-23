@@ -58,6 +58,7 @@ Rust: `desktop/src-tauri/src/main.rs` (the `BRIDGE` script and `generate_handler
 
 | Command | Arguments | Called from |
 | --- | --- | --- |
+| `mpv_frame_light` | `level`; answers how lit each row and column of the frame showing is (app 0.1.2 and later) | `desktop.ts` |
 | `mpv_load` | `url`, `start`, `paused`, `aid?`, `title?` | `src/features/player/desktop.ts` |
 | `mpv_seek` | `time` | `desktop.ts` |
 | `mpv_set` | `name`, `value` (an mpv property) | `desktop.ts` |

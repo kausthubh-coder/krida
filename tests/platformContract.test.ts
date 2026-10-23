@@ -44,9 +44,9 @@ describe("Windows: main.rs and mpv.rs against src/platform/desktop.ts", () => {
   });
 
   test("each command takes the arguments the page sends", () => {
-    const commands = [...mpvRs.matchAll(/#\[tauri::command\]\s*pub fn (\w+)\(([^)]*)\)/g)].map(([, name, params]) => [
+    const commands = [...mpvRs.matchAll(/#\[tauri::command\]\s*pub (?:async )?fn (\w+)\(([^)]*)\)/g)].map(([, name, params]) => [
       name,
-      params!.split(",").map((p) => p.trim()).filter((p) => p && !/:\s*(AppHandle|State<)/.test(p)).map((p) => p.split(":")[0]!.trim()),
+      params!.replace(/<[^>]*>/g, "<>").split(",").map((p) => p.trim()).filter((p) => p && !/:\s*(AppHandle|State<)/.test(p)).map((p) => p.split(":")[0]!.trim()),
     ]);
     expect(Object.fromEntries(commands)).toEqual(DESKTOP_COMMANDS);
   });
