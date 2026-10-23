@@ -29,9 +29,9 @@ if (state.error) throw new Error(`adb didn't run (${state.error.message}): put t
 if (state.stdout.trim() !== "device")
   throw new Error(`No single device: ${state.stderr.trim() || "adb devices lists none"}. Start one, or set ANDROID_SERIAL`);
 if (process.argv.includes("--build")) {
-  // Node runs a .bat only through a shell.
+  // Node runs a .bat only through a shell, and an agent's cmd.exe (NoDefaultCurrentDirectoryInExePath) only by path.
   const windows = process.platform === "win32";
-  const r = spawnSync(windows ? "gradlew.bat" : "./gradlew", ["--no-daemon", "assembleDebug", `-PkridaUrl=${APP_URL}`],
+  const r = spawnSync(windows ? ".\\gradlew.bat" : "./gradlew", ["--no-daemon", "assembleDebug", `-PkridaUrl=${APP_URL}`],
     { cwd: "android", stdio: "inherit", shell: windows });
   if (r.status !== 0) throw new Error("gradlew assembleDebug failed");
 }
@@ -65,6 +65,16 @@ const until = async (what: () => Promise<boolean> | boolean, ms: number) => {
   return false;
 };
 const inPlayer = () => /\/watch\//.test(new URL(page.url()).pathname);
+// A tap toggles the player's controls, so tap only while they're hidden.
+const showControls = async () => {
+  const button = page.getByRole("button", { name: "Change source" });
+  for (let tries = 0; !(await button.isVisible()); tries++) {
+    if (tries === 5) throw new Error("The player's controls didn't show after 5 taps");
+    await page.mouse.click(10, 10);
+    await until(() => button.isVisible(), 3000);
+  }
+  await button.click();
+};
 
 await signIn(page, APP_URL, s.profiles[0]!);
 await page.getByRole("link", { name: "Krida home" }).waitFor({ timeout: 60_000 });
@@ -83,17 +93,20 @@ check("the app tells the page the status bar's height", view.top > 0, `--android
 check("the top of the page clears the status bar once", view.logoTop >= view.top && view.logoTop < view.top * 2, `wordmark at ${view.logoTop}px, status bar ${view.top}px`);
 
 const { movies } = JSON.parse(readFileSync("scripts/regress/titles.json", "utf8")) as { movies: { id: string; name: string }[] };
-await page.goto(`${APP_URL}/title/movie/${movies[0]!.id}`, { waitUntil: "domcontentloaded" });
+// Inside the app, as a link would: a reload cuts off the dev server's requests, and Vite covers the page with "aborted".
+await page.evaluate((path) => {
+  history.pushState(null, "", path);
+  dispatchEvent(new PopStateEvent("popstate"));
+}, `/title/movie/${movies[0]!.id}`);
 await page.getByRole("heading", { level: 1 }).first().waitFor({ timeout: 60_000 });
 await page.getByRole("button", { name: "Play", exact: true }).first().click();
 await page.waitForURL(/\/watch\//, { timeout: 60_000 });
 check("Play puts the app in player mode", await until(() => playerMode().at(-1) === "on", 5000), playerMode().join(", "));
-check("the phone turns sideways", await until(async () => (await orientation()).startsWith("landscape"), 5000), await orientation());
+check("the phone turns sideways", await until(async () => (await orientation()).startsWith("landscape"), 15_000), await orientation());
 await page.waitForFunction(() => (document.querySelector("video")?.readyState ?? 0) >= 2, null, { timeout: 60_000 });
 shot("player");
 
-await page.mouse.click(10, 10);
-await page.getByRole("button", { name: "Change source" }).click();
+await showControls();
 const sheet = page.getByRole("dialog", { name: "Choose a source" });
 await sheet.waitFor();
 shot("player-sheet");
@@ -103,8 +116,7 @@ check("and stays in the player", inPlayer());
 
 // A new stream replaces the old one, as between episodes: the player is built again, the room isn't.
 const before = playerMode().length;
-await page.mouse.click(10, 10);
-await page.getByRole("button", { name: "Change source" }).click();
+await showControls();
 await sheet.waitFor();
 await sheet.getByRole("button", { name: /720p/ }).first().click();
 await page.waitForFunction(() => (document.querySelector("video")?.readyState ?? 0) >= 2, null, { timeout: 60_000 });
@@ -116,7 +128,7 @@ shot("player-new-stream");
 adb("shell", "input", "keyevent", "KEYCODE_BACK");
 check("Back leaves the player", await until(() => !inPlayer(), 5000), page.url());
 check("leaving ends player mode", await until(() => playerMode().at(-1) === "off", 5000), playerMode().join(", "));
-check("and turns the phone upright", await until(async () => (await orientation()).startsWith("portrait"), 5000), await orientation());
+check("and turns the phone upright", await until(async () => (await orientation()).startsWith("portrait"), 15_000), await orientation());
 shot("after-leaving");
 
 for (const d of devices) await d.close();

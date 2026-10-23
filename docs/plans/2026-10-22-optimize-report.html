@@ -116,7 +116,7 @@ details p, details li, ol.ask li { max-width: 59ch; }
 <details>
 <summary>Not checked, and one flaky run</summary>
 <ul>
-  <li>The Android script after its last three fixes (Windows build, exit, device choice): laptop step 1. The Pixel was not used, on purpose: the script uninstalls the Krida app on it.</li>
+  <li>A full pass of the Android script after its fixes (Windows build, exit, device choice, slow-device timing): its second laptop run had too little free memory to finish. Laptop step 1. The Pixel was not used, on purpose: the script uninstalls the Krida app on it.</li>
   <li>Player mode blinks off once on the first Play. The QA app is a dev build, where React runs each effect twice; a release build was not tried.</li>
   <li>e2e-desktop: Windows only. Laptop step 2.</li>
   <li><code>scripts/perf.mjs</code> was not run: no change targets speed, and the shipped bundle is 461 bytes larger.</li>
