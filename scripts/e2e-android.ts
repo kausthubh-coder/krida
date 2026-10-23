@@ -75,6 +75,18 @@ const showControls = async () => {
   }
   await button.click();
 };
+/** Waits for the video to show a frame (readyState 2), and if it doesn't, says how far it got. */
+const videoShowsAFrame = async (stream: string) => {
+  try {
+    await page.waitForFunction(() => (document.querySelector("video")?.readyState ?? 0) >= 2, null, { timeout: 60_000 });
+  } catch {
+    const video = await page.evaluate(() => {
+      const v = document.querySelector("video");
+      return v && { readyState: v.readyState, networkState: v.networkState, error: v.error?.message ?? null };
+    });
+    throw new Error(`The ${stream} didn't show a frame within 60 s: ${video ? JSON.stringify(video) : "no <video> on the page"}`);
+  }
+};
 
 await signIn(page, APP_URL, s.profiles[0]!);
 await page.getByRole("link", { name: "Krida home" }).waitFor({ timeout: 60_000 });
@@ -103,7 +115,7 @@ await page.getByRole("button", { name: "Play", exact: true }).first().click();
 await page.waitForURL(/\/watch\//, { timeout: 60_000 });
 check("Play puts the app in player mode", await until(() => playerMode().at(-1) === "on", 5000), playerMode().join(", "));
 check("the phone turns sideways", await until(async () => (await orientation()).startsWith("landscape"), 15_000), await orientation());
-await page.waitForFunction(() => (document.querySelector("video")?.readyState ?? 0) >= 2, null, { timeout: 60_000 });
+await videoShowsAFrame("first stream");
 shot("player");
 
 await showControls();
@@ -119,7 +131,7 @@ const before = playerMode().length;
 await showControls();
 await sheet.waitFor();
 await sheet.getByRole("button", { name: /720p/ }).first().click();
-await page.waitForFunction(() => (document.querySelector("video")?.readyState ?? 0) >= 2, null, { timeout: 60_000 });
+await videoShowsAFrame("720p stream");
 await new Promise((r) => setTimeout(r, 1000));
 check("a new stream keeps the app in player mode", !playerMode().slice(before).includes("off"), playerMode().slice(before).join(", ") || "no change");
 check("and sideways", (await orientation()).startsWith("landscape"), await orientation());
