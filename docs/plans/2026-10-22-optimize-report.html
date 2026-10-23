@@ -39,12 +39,12 @@ details p, details li, ol.ask li { max-width: 59ch; }
 <body>
 <main>
 
-<h1>8 of 10 old bugs are now caught</h1>
-<p class="lede">On main at <span class="hash">c94d775</span>, putting back any of ten past bugs failed no check. Here eight fail one, Devin's emulator caught a ninth, and the tenth waits for the laptop.</p>
+<h1>All 10 old bugs are now caught</h1>
+<p class="lede">On main at <span class="hash">c94d775</span>, putting back any of ten past bugs failed no check. Here each fails one: eight on this machine, the two Android ones on the laptop's emulator.</p>
 
 <p>What I need from you:</p>
 <ol class="ask">
-  <li>On the laptop with the device hub: <code>npm run qa -- up</code>, then <code>node scripts/e2e-android.ts --build</code>. Run it on <code>rebuild/bug-fd10115</code> too; it should fail there.</li>
+  <li>On the laptop with the device hub: run <code>node scripts/e2e-android.ts --build</code> once more on the branch, to confirm it builds on Windows and exits by itself.</li>
   <li>On Windows: <code>node scripts/e2e-desktop.ts</code>.</li>
   <li>Say ship when you want PR <a href="https://github.com/kausthubh-coder/krida/pull/68">#68</a> merged. Nothing is merged or deployed.</li>
 </ol>
@@ -67,8 +67,8 @@ details p, details li, ol.ask li { max-width: 59ch; }
 <tr><td><code>9505b4a, a4dad31, 1497fd7, ccf62a9, 069c4db</code></td><td>passed</td><td class="good">e2e-old-bugs, one section each</td></tr>
 <tr><td><code>137b699</code></td><td>passed</td><td class="good">e2e-next-fullscreen</td></tr>
 <tr><td><code>618a55c</code></td><td>passed</td><td class="good">e2e-player-touch</td></tr>
-<tr><td><code>36584e2</code></td><td>passed</td><td class="mixed">e2e-android on Devin, round 1 only</td></tr>
-<tr><td><code>fd10115</code></td><td>passed</td><td class="mixed">not run: needs an emulator</td></tr>
+<tr><td><code>36584e2</code></td><td>passed</td><td class="good">e2e-android, laptop emulator: the page 228 px short</td></tr>
+<tr><td><code>fd10115</code></td><td>passed</td><td class="good">e2e-android, laptop emulator: player mode off and on</td></tr>
 </table></div>
 
 <h2>Replay: agents no faster</h2>
@@ -96,7 +96,7 @@ details p, details li, ol.ask li { max-width: 59ch; }
 <tr><td>Q3 tests <span class="hash">0e61bc3</span></td><td class="good">yes</td><td>With the code stubbed to return nothing, each of 6 old tests passed and each new one fails.</td></tr>
 <tr><td>Q4 guides <span class="hash">d3b2ae6</span></td><td class="good">yes</td><td>4 folder AGENTS.md, docs/bridge.md, 15 storage keys in one file (check-boundaries enforces). Regress 32 of 32.</td></tr>
 <tr><td>M1 platform <span class="hash">6f1c8ac</span></td><td class="good">yes</td><td>Bridge names checked: 0 before, every method, event, command and argument now. A renamed Kotlin method fails the test.</td></tr>
-<tr><td>M2 Android <span class="hash">11badcb</span></td><td class="mixed">written, half run</td><td>Devin round 1 caught 36584e2 and three script faults, all fixed. Round 2 never ran (Devin quota). Laptop step 1.</td></tr>
+<tr><td>M2 Android <span class="hash">11badcb</span></td><td class="good">yes</td><td>On the laptop emulator: 12 of 12 on the branch, fails on both bug branches; brightness, volume and picture in picture pass by hand. Devin and the laptop found six script faults, all fixed.</td></tr>
 <tr><td>M3 party model <span class="hash">fdc2c00</span></td><td class="good">yes</td><td>Each of 5 past party fixes removed fails its property. A cold agent found the skill unprompted.</td></tr>
 <tr><td>M4 properties <span class="hash">dd08ca4</span></td><td class="good">yes</td><td>11 properties, each seen failing on a planted bug.</td></tr>
 <tr><td>M5 mutation <span class="hash">c146eb3</span></td><td class="good">yes</td><td>Baseline, 92 min: watchStatus 89%, titleIds 84%, stats 39%, playbackSync 9% (its hook has no unit test). Table in docs/mutation.md.</td></tr>
@@ -116,7 +116,8 @@ details p, details li, ol.ask li { max-width: 59ch; }
 <details>
 <summary>Not checked, and one flaky run</summary>
 <ul>
-  <li>fd10115 and the rerun of 36584e2: no KVM here, Devin out of quota. Laptop step 1.</li>
+  <li>The Android script after its last three fixes (Windows build, exit, device choice): laptop step 1. The Pixel was not used, on purpose: the script uninstalls the Krida app on it.</li>
+  <li>Player mode blinks off once on the first Play. The QA app is a dev build, where React runs each effect twice; a release build was not tried.</li>
   <li>e2e-desktop: Windows only. Laptop step 2.</li>
   <li><code>scripts/perf.mjs</code> was not run: no change targets speed, and the shipped bundle is 461 bytes larger.</li>
   <li>e2e-next-fullscreen timed out once on a clean tree, looking for Play, right after the party menu checks. It passed in three later runs, including the same order, so the cause is unknown.</li>

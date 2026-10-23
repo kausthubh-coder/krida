@@ -7,7 +7,7 @@
 // - Play: the app goes into player mode and turns sideways, and stays in it while a new stream replaces the old one,
 //   as between episodes (fd10115);
 // - Back closes the sheet on top and stays in the player; Back again leaves, and the phone turns upright.
-// Screenshots go in .artifacts/android/.
+// Screenshots go in .artifacts/android/. With more than one device attached, set ANDROID_SERIAL to the one to use.
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { _android } from "playwright-core";
@@ -24,10 +24,15 @@ const out = ".artifacts/android";
 mkdirSync(out, { recursive: true });
 
 const adb = (...args: string[]) => execFileSync("adb", args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }).trim();
-if (spawnSync("adb", ["get-state"], { encoding: "utf8" }).stdout.trim() !== "device")
-  throw new Error("No device: start an emulator or plug in a phone (adb devices lists none)");
+const state = spawnSync("adb", ["get-state"], { encoding: "utf8" });
+if (state.error) throw new Error(`adb didn't run (${state.error.message}): put the Android SDK's platform-tools on PATH`);
+if (state.stdout.trim() !== "device")
+  throw new Error(`No single device: ${state.stderr.trim() || "adb devices lists none"}. Start one, or set ANDROID_SERIAL`);
 if (process.argv.includes("--build")) {
-  const r = spawnSync("./gradlew", ["--no-daemon", "assembleDebug", `-PkridaUrl=${APP_URL}`], { cwd: "android", stdio: "inherit" });
+  // Node runs a .bat only through a shell.
+  const windows = process.platform === "win32";
+  const r = spawnSync(windows ? "gradlew.bat" : "./gradlew", ["--no-daemon", "assembleDebug", `-PkridaUrl=${APP_URL}`],
+    { cwd: "android", stdio: "inherit", shell: windows });
   if (r.status !== 0) throw new Error("gradlew assembleDebug failed");
 }
 if (!existsSync(apk)) throw new Error(`No APK at ${apk}: run with --build, or build android/ with -PkridaUrl=${APP_URL}`);
@@ -45,8 +50,9 @@ adb("shell", "settings", "put", "secure", "immersive_mode_confirmations", "confi
 adb("logcat", "-c");
 adb("shell", "am", "start", "-W", "-n", `${PACKAGE}/.MainActivity`);
 
-const [device] = await _android.devices();
-if (!device) throw new Error("Playwright sees no Android device; is the adb server running?");
+const devices = await _android.devices();
+const device = devices.find((d) => d.serial() === (process.env.ANDROID_SERIAL ?? d.serial()));
+if (!device) throw new Error(`Playwright sees no device ${process.env.ANDROID_SERIAL ?? ""}; is the adb server running?`);
 const page = await (await device.webView({ pkg: PACKAGE })).page();
 const { check, finish } = checks(page);
 const shot = (name: string) => writeFileSync(`${out}/${name}.png`, execFileSync("adb", ["exec-out", "screencap", "-p"], { maxBuffer: 64 * 1024 * 1024 }));
@@ -113,6 +119,8 @@ check("leaving ends player mode", await until(() => playerMode().at(-1) === "off
 check("and turns the phone upright", await until(async () => (await orientation()).startsWith("portrait"), 5000), await orientation());
 shot("after-leaving");
 
-await device.close();
+for (const d of devices) await d.close();
 for (const [device] of ports) spawnSync("adb", ["reverse", "--remove", `tcp:${device}`]);
 finish();
+// Playwright's adb connection can outlive every device's close; the results are printed, so leave.
+process.exit();

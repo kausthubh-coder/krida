@@ -40,6 +40,8 @@ app up (`npm run qa -- up`), JDK 17+ and the Android SDK to build, or the `andro
   (`settings put secure immersive_mode_confirmations confirmed`).
 - The QA app's Vite and Convex run on the host; the device reaches them only through `adb reverse`, which the script
   sets up and removes.
+- With two devices on `adb` (another project's emulator, or an emulator and a phone), set `ANDROID_SERIAL` to the one
+  to drive; the script refuses to guess.
 - A release APK opens the live site, not the QA app. Uninstall before switching between release and debug builds
   (the script does).
 - Bridge names: a method the page calls must exist in `Bridge.kt` (`tests/platformContract.test.ts`).
