@@ -58,23 +58,23 @@ hand, once. `scripts/e2e-android-update.ts` walks all of it on the emulator.
 ### On the QA app, with the Mac mini's emulator
 
 The Mac mini has one Pixel 9 Pro emulator that every app shares, `chitti-pixel-9-pro` (Android 16, Google APIs,
-arm64). Don't make a Krida-only one. If `adb devices` already lists an emulator, another thread has it running: install
-onto that serial and use it in place of `emulator-5584` below. Otherwise start it yourself. If the AVD is gone, remake it
-with the SDK's own avdmanager (Homebrew's looks at another SDK and finds no images):
+arm64). Don't make a Krida-only one, and don't start it by hand. Get your own copy with `emu get` (run it in the
+background: it waits its turn when every copy is taken), use the serial it prints, and hand it back with `emu done`:
 
 ```sh
-export JAVA_HOME=/opt/homebrew/opt/openjdk@17 ANDROID_HOME=~/Library/Android/sdk
-$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager create avd -n chitti-pixel-9-pro -d pixel_9_pro \
-  -k "system-images;android-36.1;google_apis;arm64-v8a"
-$ANDROID_HOME/emulator/emulator -avd chitti-pixel-9-pro -no-window -no-audio -no-boot-anim -port 5584 &
+export KRIDA_EMULATOR=$(emu get --who "krida/<branch>")   # e.g. emulator-5600
 ```
+
+`emu status` shows who holds each copy. Copies run `-read-only`, so a copy can still have the last holder's
+installs: `adb uninstall tv.krida.app` first when you need a clean one. `~/box/AGENTS.md` explains the rules.
 
 Then, with `npm run qa -- up` running:
 
 ```sh
 cd android && bash gradlew assembleDebug -PkridaUrl=http://localhost:<QA app port>   # bash: gradlew has no exec bit
-adb -s emulator-5584 install -r app/build/outputs/apk/debug/app-debug.apk
-cd .. && node scripts/e2e-android.ts emulator-5584
+adb -s $KRIDA_EMULATOR install -r app/build/outputs/apk/debug/app-debug.apk
+cd .. && node scripts/e2e-android.ts $KRIDA_EMULATOR
+emu done $KRIDA_EMULATOR
 ```
 
 `e2e-android.ts` carries the QA app, its backend (3210, 3211) and the stand-in providers into the phone with
