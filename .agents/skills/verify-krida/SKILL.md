@@ -79,8 +79,9 @@ changed before driving it.
 A change to the player, `src/data/desktop.ts`, `src/ui/android.ts` or anything under `desktop/` or `android/` also
 needs the app it touches. Both run against the QA app on the Mac mini.
 
-- **Krida for Android**: the `krida-pixel-9-pro` emulator, a debug APK pointed at the QA app, then
-  `node scripts/e2e-android.ts emulator-5584`. Steps and setup: `android/README.md`, "On the QA app".
+- **Krida for Android**: the shared `chitti-pixel-9-pro` emulator (one Pixel 9 Pro for every app), a debug APK pointed
+  at the QA app, then `node scripts/e2e-android.ts emulator-5584` (or the serial `adb devices` shows, if another thread
+  already has it running). Steps and setup: `android/README.md`, "On the QA app".
 - **Krida for Mac** (the Windows app's Mac build): `cd desktop && npx tauri build --debug --bundles app`, then start
   `src-tauri/target/debug/bundle/macos/Krida.app/Contents/MacOS/krida` with `KRIDA_URL=<QA app URL>/watch/<room>`
   and `KRIDA_SILENT=1`. No script can drive its page (no CDP in WKWebView). Drive it with computer use: Codex, run

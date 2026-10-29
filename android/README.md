@@ -57,14 +57,16 @@ hand, once. `scripts/e2e-android-update.ts` walks all of it on the emulator.
 
 ### On the QA app, with the Mac mini's emulator
 
-The Mac mini has a Pixel 9 Pro emulator, `krida-pixel-9-pro` (Android 15, Google APIs, arm64). Remake it with the
-SDK's own avdmanager (Homebrew's looks at another SDK and finds no images):
+The Mac mini has one Pixel 9 Pro emulator that every app shares, `chitti-pixel-9-pro` (Android 16, Google APIs,
+arm64). Don't make a Krida-only one. If `adb devices` already lists an emulator, another thread has it running: install
+onto that serial and use it in place of `emulator-5584` below. Otherwise start it yourself. If the AVD is gone, remake it
+with the SDK's own avdmanager (Homebrew's looks at another SDK and finds no images):
 
 ```sh
 export JAVA_HOME=/opt/homebrew/opt/openjdk@17 ANDROID_HOME=~/Library/Android/sdk
-$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager create avd -n krida-pixel-9-pro -d pixel_9_pro \
-  -k "system-images;android-35;google_apis;arm64-v8a"
-$ANDROID_HOME/emulator/emulator -avd krida-pixel-9-pro -no-window -no-audio -no-boot-anim -port 5584 &
+$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager create avd -n chitti-pixel-9-pro -d pixel_9_pro \
+  -k "system-images;android-36.1;google_apis;arm64-v8a"
+$ANDROID_HOME/emulator/emulator -avd chitti-pixel-9-pro -no-window -no-audio -no-boot-anim -port 5584 &
 ```
 
 Then, with `npm run qa -- up` running:
