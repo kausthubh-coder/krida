@@ -80,7 +80,15 @@ function scrubRequest<T extends { name?: string; requestHeaders?: unknown; respo
   };
 }
 
-/** Loads PostHog once the first screen has painted. */
+// A screen that never says it's ready (the profile gate, the Library, Settings) gets PostHog this long after it loaded.
+const FIRST_SCREEN_WAIT_MS = 2500;
+let firstScreenReady: (() => void) | undefined;
+
+/**
+ * Loads PostHog once the first screen has its data on it (`useReadyTiming`) and the page is idle. Starting when the
+ * page had only loaded put PostHog's own start-up in the middle of Home drawing its rows, which then showed 190 ms
+ * later at phone speed.
+ */
 export function startTelemetry() {
   if (!ENVIRONMENT) return;
   const load = () =>
@@ -121,9 +129,17 @@ export function startTelemetry() {
       posthog = p;
       for (const send of waiting.splice(0)) send(p);
     });
-  const idle = () => ("requestIdleCallback" in window ? requestIdleCallback(load, { timeout: 4000 }) : setTimeout(load, 1500));
-  if (document.readyState === "complete") idle();
-  else addEventListener("load", idle, { once: true });
+  let started = false;
+  const idle = () => {
+    if (started) return;
+    started = true;
+    if ("requestIdleCallback" in window) requestIdleCallback(load, { timeout: 4000 });
+    else setTimeout(load, 1500);
+  };
+  firstScreenReady = idle;
+  const wait = () => setTimeout(idle, FIRST_SCREEN_WAIT_MS);
+  if (document.readyState === "complete") wait();
+  else addEventListener("load", wait, { once: true });
 }
 
 const started = new Map<string, number>();
@@ -157,5 +173,6 @@ export function useReadyTiming(page: string, ready: boolean, key = page) {
     // The first screen of a load is the cold start: Krida's whole startup, not just this screen's data.
     track("page_ready", { page, ms: Math.round(now - screen.current.opened), sinceStart: Math.round(now), coldStart: firstReady });
     firstReady = false;
+    firstScreenReady?.();
   }, [page, ready, key]);
 }
