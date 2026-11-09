@@ -106,6 +106,9 @@ export function startTelemetry() {
           maskAllInputs: false,
           // A playing <video> can't be recorded anyway, and its src may carry a session token.
           blockSelector: "video",
+          // The stylesheet is a third of what a replay's first snapshot copies, and copying it there held up whatever
+          // was pressed just then. Past one rule the recorder copies it in idle time instead, moments later.
+          inlineStylesheetBudgetRules: 1,
           recordHeaders: true,
           recordBody: true,
           maskCapturedNetworkRequestFn: scrubRequest,
