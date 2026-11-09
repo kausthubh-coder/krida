@@ -100,12 +100,30 @@ export async function walk(base: string, profiles: Profile[], network: Network, 
     await page.getByRole("button", { name: `Plan to watch. Change watch status for ${fresh.name}` }).waitFor();
     await capture(desktop, "title-saved");
     await page.keyboard.press("Escape");
-    await page.getByRole("button", { name: `Rate ${fresh.name}`, exact: true }).click();
+    // The rating sheet says what saving does to a title in Plan to watch.
+    const rateSheet = async (name: string) => {
+      await page.getByRole("button", { name: `Rate ${name}`, exact: true }).click();
+      await page.getByRole("dialog", { name }).getByRole("radio", { name: /^8,/ }).waitFor({ timeout: 30_000 });
+    };
+    await rateSheet(fresh.name);
+    await capture(desktop, "rate-sheet");
     await page.getByRole("radio", { name: /^8,/ }).click();
     await page.getByRole("button", { name: "Save changes", exact: true }).click();
     await page.getByRole("button", { name: `Your rating: 8 out of 10. Change your rating for ${fresh.name}` }).waitFor();
     await capture(desktop, "title-rated");
     await at("library-after-save", "/library", heading("Plan to watch"));
+
+    // A title the other profile scored (the seed has Regress-QA-two rate it 8): their score on the page and in the
+    // sheet. A commit from before friends' scores shows neither, so the line is waited for but not required.
+    const friendRated = movies[3];
+    await at("title-friend-rated", `/title/movie/${friendRated.id}`, async (p) => {
+      await titlePage(p);
+      await p.getByText("Regress-QA-two rated it 8/10").waitFor({ timeout: 5_000 }).catch(() => {});
+    });
+    await rateSheet(friendRated.name);
+    await capture(desktop, "rate-sheet-friend");
+    await page.keyboard.press("Escape");
+    await page.getByRole("dialog", { name: friendRated.name }).waitFor({ state: "hidden" });
 
     // Playback, from the stand-in providers (providers.ts): a one-minute test video with an intro from 0:02 to 0:12.
     // Paused, the controls stay up, so each capture is at a fixed point. Positions are set on the element directly:

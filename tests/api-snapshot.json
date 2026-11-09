@@ -2320,6 +2320,23 @@
       }
     }
   },
+  "ratings:friends": {
+    "kind": "query",
+    "args": {
+      "token": {
+        "fieldType": {
+          "type": "string"
+        },
+        "optional": false
+      },
+      "id": {
+        "fieldType": {
+          "type": "string"
+        },
+        "optional": false
+      }
+    }
+  },
   "ratings:mine": {
     "kind": "query",
     "args": {

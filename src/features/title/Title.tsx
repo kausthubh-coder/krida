@@ -22,6 +22,7 @@ import { playAdd } from "../../ui/sound";
 import { Art, TitleArt } from "../../ui/artwork";
 import { Avatar, Button, ButtonLink, cx, EmptyState, IconButton } from "../../ui/ui";
 import { RateButton } from "./taste";
+import { FriendScores } from "./friendScores";
 import { ListButton, toolbarItem } from "./watchStatus";
 import { RatingsStrip } from "../../ui/ratings";
 import { TrailerDialog, trailerIds } from "../trailers";
@@ -243,6 +244,7 @@ function TitleView({ meta, filling }: { meta: Meta; filling: boolean }) {
           <div className="flex flex-col gap-2 max-md:items-center max-md:*:justify-center md:gap-3">
             <Facts meta={meta} certification={info?.certification ?? undefined} />
             <RatingsStrip scores={scores} loading={!!infoId && info === undefined} />
+            <FriendScores id={meta.id} />
           </div>
           {/* A phone reads after the buttons, so Play is on the first screen. */}
           {meta.description && <Description text={meta.description} className="max-md:order-1 max-md:mt-2 max-md:self-stretch max-md:text-left short:order-1" />}
