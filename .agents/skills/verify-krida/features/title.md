@@ -27,7 +27,12 @@ Preconditions: QA app up, signed in as `Regress-QA-one`.
   `getByRole("menuitemradio", { name: "Plan to watch" })`. The button becomes `Plan to watch. Change watch status for
   <title>`. Open `/library`: the title is the first card in Plan to watch.
 - **Rate.** Click the button `Rate <title>`, then `getByRole("radio", { name: /^8,/ })`, then `Save changes`. The button becomes `Your
-  rating: 8 out of 10. Change your rating for <title>`; reload and it still says 8.
+  rating: 8 out of 10. Change your rating for <title>`; reload and it still says 8. Rating a movie saved to Plan to
+  watch turns its status button to `Watched. Change watch status for <title>`, and it leaves Plan to watch in `/library`.
+- **The other profile's score.** `/title/movie/tt4550098` (Nocturnal Animals, which the seed has `Regress-QA-two`
+  rate 8) shows the text `Regress-QA-two rated it 8/10` under the public scores, and the rating sheet shows it under
+  the scale (for a show, only while `Whole show` is chosen). A title they haven't scored has no line on the page;
+  the sheet says `Regress-QA-two hasn’t rated it yet`. Their Private mode hides both.
 - **Resume.** `/title/series/tt12324366` (Percy Jackson) shows `Resume S1 E2` and "15 min left" (seeded progress).
 - **Proof.** Screenshots before and after each write, and the Library screenshot that reads the save back.
 

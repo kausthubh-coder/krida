@@ -41,6 +41,14 @@ export function watchStatusOf({ local, tracked, saved, played }: {
   return saved ? "plantowatch" : null;
 }
 
+/**
+ * Scoring a movie means you saw it: it moves from Plan to watch, or from no status, to Watched. A status chosen
+ * in Krida otherwise stays, and so does a movie Simkl already has as Watched.
+ */
+export function scoreMarksWatched(local: WatchStatus | null | undefined, tracked: TrackedStatus | null | undefined) {
+  return local === "plantowatch" || (!local && tracked !== "completed");
+}
+
 /** The newest of a title's rows under each of its ids (rows from before both ids were known as one). */
 const newest = <T>(rows: (T | null)[], at: (row: T) => number) =>
   rows.reduce<T | null>((best, row) => (row && (!best || at(row) > at(best)) ? row : best), null);

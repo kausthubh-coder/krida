@@ -1,6 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import { paginationOptsValidator, paginationResultValidator } from "convex/server";
-import { query } from "./_generated/server";
+import { query, type QueryCtx } from "./_generated/server";
+import type { Id } from "./_generated/dataModel";
 import { mutation } from "./functions";
 import { requireProfile } from "./lib/auth";
 import { bandOf, scoreOf } from "./lib/ratings";
@@ -8,8 +9,9 @@ import { enqueue } from "./lib/simklOutbox";
 import { viewingStateValidator } from "./schema";
 import { changeStatus } from "./library";
 import { invalidateStats } from "./lib/statsCache";
-import { titleStatus } from "./lib/watchStatus";
-import { canonicalTitle } from "./lib/titleIds";
+import { scoreMarksWatched, titleStatus } from "./lib/watchStatus";
+import { hiddenBy } from "./lib/unwatched";
+import { canonicalTitle, titleIds } from "./lib/titleIds";
 import { assertTitleId } from "./lib/titleIds";
 
 const itemValidator = v.object({ id: v.string(), type: v.union(v.literal("movie"), v.literal("series")),
@@ -56,8 +58,8 @@ export const save = mutation({
     // Status is its own choice: a score never sets one, except that scoring a movie means you saw it.
     // Clearing a score never removes watch history.
     if (state !== undefined) await changeStatus(ctx, me, title, state);
-    else if (rating !== undefined && rating !== null && season === undefined && title.type === "movie" && !viewing &&
-      tracked?.status !== "completed")
+    else if (rating !== undefined && rating !== null && season === undefined && title.type === "movie" &&
+      scoreMarksWatched(viewing?.state, tracked?.status))
       await changeStatus(ctx, me, title, "completed");
     return null;
   },
@@ -83,6 +85,43 @@ export const details = query({
       sync };
   },
 });
+
+/**
+ * What each other profile scored this title, as their own page shows it. A temporary profile sees no one and isn't
+ * shown, and Private mode hides a profile's scores while it's on: a score says you watched it.
+ */
+export const friends = query({
+  args: { token: v.string(), id: v.string() },
+  returns: v.array(v.object({ _id: v.id("profiles"), name: v.string(), hue: v.number(), rating: v.union(v.number(), v.null()) })),
+  handler: async (ctx, { token, id }) => {
+    const me = await requireProfile(ctx, token);
+    if (me.expiresAt !== undefined) return [];
+    const others = (await ctx.db.query("profiles").collect())
+      .filter((p) => p._id !== me._id && p.expiresAt === undefined && !p.prefs.private)
+      .sort((a, b) => a.order - b.order).slice(0, 4);
+    return await Promise.all(others.map(async ({ _id, name, hue }) => ({ _id, name, hue, rating: await wholeScore(ctx, _id, id) })));
+  },
+});
+
+/**
+ * A profile's whole-title score, by the rule `details` uses, without the playback rows `titleStatus` reads: those
+ * change every time the friend's position saves.
+ */
+async function wholeScore(ctx: QueryCtx, profileId: Id<"profiles">, id: string) {
+  const ids = await titleIds(ctx, profileId, id);
+  const [canonical] = ids;
+  const row = (await Promise.all(ids.map((id) =>
+    ctx.db.query("feedback").withIndex("by_profile_id", (q) => q.eq("profileId", profileId).eq("id", id)).first()))).find(Boolean);
+  if (row) return scoreOf(row);
+  const tracked = await ctx.db.query("tracked").withIndex("by_profile_id", (q) => q.eq("profileId", profileId).eq("id", canonical)).first();
+  if (tracked?.rating === undefined) return null;
+  if (tracked.status === "plantowatch") return tracked.rating;
+  // "I didn't watch this" hides Simkl's entry from before it, its score with it.
+  const corrections = await Promise.all(ids.map((id) =>
+    ctx.db.query("unwatched").withIndex("by_title", (q) => q.eq("profileId", profileId).eq("id", id)).first()));
+  const since = Math.max(...corrections.map((r) => r?.at ?? -Infinity));
+  return hiddenBy(new Map(since > -Infinity ? [[canonical, since]] : []), canonical, tracked.lastWatchedAt) ? null : tracked.rating;
+}
 
 export const mine = query({
   args: { token: v.string(), source: v.union(v.literal("krida"), v.literal("simkl")), paginationOpts: paginationOptsValidator },

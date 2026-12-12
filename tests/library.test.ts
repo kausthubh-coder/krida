@@ -242,6 +242,60 @@ describe("scores and statuses", () => {
     expect(overview.watched).toMatchObject([{ id: movie.id, rating: 8 }]);
   });
 
+  test("scoring a movie in Plan to watch moves it to Watched, and a later score or a clear keeps it there", async () => {
+    const { t, outbox } = await fixture();
+    await t.mutation(api.library.toggle, { token, item: { type: movie.type, imdbId: movie.id, name: movie.name }, saved: true });
+    await t.mutation(api.ratings.save, { token, item: movie, rating: 8 });
+    expect(await t.query(api.ratings.details, { token, id: movie.id })).toMatchObject({ rating: 8, watchStatus: "completed" });
+    expect(await t.query(api.library.list, { token })).toEqual([]);
+    const overview = await t.query(api.library.overview, { token, separateStatuses: true });
+    expect(overview.list).toEqual([]);
+    expect(overview.watched).toMatchObject([{ id: movie.id, rating: 8 }]);
+    // Nothing left in the outbox would put it back in Plan to watch on Simkl.
+    expect((await outbox()).map((o) => [o.op, o.item.status ?? null]).sort()).toEqual([["rate", null], ["watched", "completed"]]);
+    const viewing = async () => (await t.run(async (ctx) => await ctx.db.query("viewing").collect())).map((r) => [r.state, r.at]);
+    expect(await viewing()).toEqual([["completed", now]]);
+    for (const rating of [6, null]) {
+      vi.setSystemTime(now + 60_000 * (rating ?? 2));
+      await t.mutation(api.ratings.save, { token, item: movie, rating });
+      expect(await t.query(api.ratings.details, { token, id: movie.id })).toMatchObject({ rating, watchStatus: "completed" });
+      expect(await viewing()).toEqual([["completed", now]]);
+    }
+  });
+
+  test("a movie Simkl has in Plan to watch becomes Watched on a score", async () => {
+    const { t, tracked } = await fixture();
+    await tracked({ id: movie.id, name: movie.name, status: "plantowatch" });
+    await t.mutation(api.ratings.save, { token, item: movie, rating: 7 });
+    expect(await t.query(api.ratings.details, { token, id: movie.id })).toMatchObject({ rating: 7, watchStatus: "completed" });
+    expect((await t.query(api.library.overview, { token, separateStatuses: true })).watched).toMatchObject([{ id: movie.id, rating: 7 }]);
+  });
+
+  test.each(["watching", "hold", "dropped", "rewatching"] as const)("scoring a movie set to %s keeps that status", async (state) => {
+    const { t } = await fixture();
+    await t.mutation(api.library.setStatus, { token, item: movie, state });
+    await t.mutation(api.ratings.save, { token, item: movie, rating: 8 });
+    expect(await t.query(api.ratings.details, { token, id: movie.id })).toMatchObject({ rating: 8, watchStatus: state });
+    expect((await t.run(async (ctx) => await ctx.db.query("viewing").collect())).map((r) => r.state)).toEqual([state]);
+  });
+
+  test("clearing the score of a movie in Plan to watch leaves it there", async () => {
+    const { t } = await fixture();
+    await t.mutation(api.library.toggle, { token, item: { type: movie.type, imdbId: movie.id, name: movie.name }, saved: true });
+    await t.mutation(api.ratings.save, { token, item: movie, rating: null });
+    expect(await t.query(api.ratings.details, { token, id: movie.id })).toMatchObject({ rating: null, watchStatus: "plantowatch" });
+    expect((await t.query(api.library.list, { token })).map((r) => r.imdbId)).toEqual([movie.id]);
+  });
+
+  test("a whole-show score leaves a show in Plan to watch", async () => {
+    const { t } = await fixture();
+    const show = { id: "tt0903747", type: "series" as const, name: "Breaking Bad" };
+    await t.mutation(api.library.toggle, { token, item: { type: show.type, imdbId: show.id, name: show.name }, saved: true });
+    await t.mutation(api.ratings.save, { token, item: show, rating: 9 });
+    expect(await t.query(api.ratings.details, { token, id: show.id })).toMatchObject({ rating: 9, watchStatus: "plantowatch" });
+    expect((await t.query(api.library.list, { token })).map((r) => r.imdbId)).toEqual([show.id]);
+  });
+
   test("Watching carries episodes left for shows near the end", async () => {
     const { t, tracked } = await fixture();
     await tracked({ id: "tt4574334", type: "series", name: "Stranger Things", status: "watching", watchedEpisodes: 39, totalEpisodes: 42, lastWatchedAt: now });

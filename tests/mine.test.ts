@@ -95,7 +95,13 @@ describe("optimistic poster state", () => {
     void rate({ ...film, id: "new" }, { rating: 8 });
     expect(c.row("new")).toEqual({ id: "new", rating: 8, local: "completed", saved: undefined, tracked: undefined });
     void rate(film, { rating: 8 });
-    expect(c.row("title")).toMatchObject({ local: "plantowatch", saved: true, rating: 8 });
+    expect(c.row("title")).toEqual({ id: "title", local: "completed", saved: undefined, rating: 8 });
+  });
+
+  test("scoring a movie you're watching keeps it Watching, as the server does", () => {
+    const c = cache([{ id: "title", local: "watching" }]);
+    void useRate()(film, { rating: 7 });
+    expect(c.row("title")).toEqual({ id: "title", local: "watching", rating: 7 });
   });
 
   test("scoped scores and status-only edits keep the whole-title score", () => {

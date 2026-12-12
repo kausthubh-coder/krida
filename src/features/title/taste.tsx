@@ -15,6 +15,7 @@ import { Art } from "../../ui/artwork";
 import { Sheet } from "../../ui/sheet";
 import { Button, ButtonLink, cx, IconButton, Spinner, EmptyState } from "../../ui/ui";
 import { toolbarItem } from "./watchStatus";
+import { FriendScore } from "./friendScores";
 
 type Item = { id: string; type: "movie" | "series"; name: string; poster?: string; year?: string };
 // Fields sit inside glass sheets, so they're plain fills: glass inside glass can't see the page.
@@ -197,6 +198,7 @@ function RatingChoices<T extends string>({ label, value, options, disabled, shap
 export function RatingEditor({ item, instant, onClose, onSave }: { item: Item; instant: boolean; onClose: () => void; onSave: (change: RatingChange) => Promise<unknown> }) {
   const { token } = useAuthed();
   const details = useQuery(api.ratings.details, { token, id: item.id });
+  const friends = useQuery(api.ratings.friends, { token, id: item.id });
   const [scope, setScope] = useState<"show" | "season" | "episode">("show");
   const [season, setSeason] = useState(1);
   const [episode, setEpisode] = useState(1);
@@ -219,7 +221,12 @@ export function RatingEditor({ item, instant, onClose, onSave }: { item: Item; i
   const chooseScope = (next: typeof scope) => { setScope(next); setDraft(undefined); setError(null); };
   const seasonName = season === 0 ? "the specials" : `season ${season}`;
   const target = scope === "show" ? (item.type === "series" ? "the show" : "the movie") : scope === "season" ? seasonName : `episode ${episode}`;
-  const watchNote = item.type === "movie" ? "Saving marks this movie watched, and clearing the score later keeps it watched." : undefined;
+  const clearing = current !== null && draft === null;
+  // Only what saving will certainly do: a status chosen in Krida or Simkl otherwise stays as it is.
+  const watchNote = item.type !== "movie" ? undefined
+    : details?.watchStatus === null ? "Saving a score marks this movie watched. Clearing the score later keeps it watched."
+      : details?.watchStatus === "plantowatch" ? "Saving a score moves this movie from Plan to watch to Watched. Clearing the score later keeps it watched."
+        : details?.watchStatus === "completed" && clearing ? "Clearing your score keeps this movie in Watched." : undefined;
   const syncNote = details?.sync === "on"
     ? scope === "show" ? "Your exact score syncs to Simkl." : state === "rewatching" ? "This score stays in Krida. Simkl keeps the show as Watched, with your original history."
       : "This score stays in Krida. The watched season or episode syncs to Simkl."
@@ -247,8 +254,9 @@ export function RatingEditor({ item, instant, onClose, onSave }: { item: Item; i
   };
   const pick = (n: number) => { if (instant && scope === "show") void save(n); else { setDraft(n); setError(null); } };
 
-  // The scale takes focus once it's there, so arrows and Enter work straight away.
-  const loaded = details !== undefined;
+  // The scale takes focus once it's there, so arrows and Enter work straight away. The form waits for the others'
+  // scores too, so nothing in it moves once it shows.
+  const loaded = details !== undefined && friends !== undefined;
   useEffect(() => {
     if (!loaded) return;
     const frame = requestAnimationFrame(() => scale.current?.querySelector<HTMLButtonElement>('[tabindex="0"]')?.focus());
@@ -273,8 +281,8 @@ export function RatingEditor({ item, instant, onClose, onSave }: { item: Item; i
     </div>
   </div>;
   return <Sheet open onClose={onClose} variant="center" title={item.name} description="Your rating"
-    leading={<RatingPoster item={item} />} footer={details && actions}>
-    {details === undefined ? <div role="status" className="flex min-h-64 items-center justify-center gap-3 text-body text-fg-muted"><Spinner /> Loading your rating…</div>
+    leading={<RatingPoster item={item} />} footer={loaded && actions}>
+    {!loaded ? <div role="status" className="flex min-h-64 items-center justify-center gap-3 text-body text-fg-muted"><Spinner /> Loading your rating…</div>
       : <div className="flex flex-col gap-6" aria-busy={saving}>
         {item.type === "series" && <div className="flex flex-col gap-3">
           <RatingChoices label="What you're rating" shape="pill" value={scope} disabled={saving} onChange={chooseScope}
@@ -303,7 +311,7 @@ export function RatingEditor({ item, instant, onClose, onSave }: { item: Item; i
           <div className="flex min-h-11 items-end justify-between gap-4">
             <div className="min-w-0">
               <p className="text-body font-medium">Your score for {target}</p>
-              <p aria-live="polite" className="mt-0.5 text-caption text-fg-muted">{value === null ? instant && scope === "show" ? "Tap a score to save it." : "How was it?" : scoreLabels[value]}</p>
+              <p aria-live="polite" className="mt-0.5 text-caption text-fg-muted">{clearing ? "Save changes to clear your score." : value === null ? instant && scope === "show" ? "Tap a score to save it." : "How was it?" : scoreLabels[value]}</p>
             </div>
             <p aria-hidden className="flex shrink-0 items-baseline gap-0.5 tabular-nums">
               <span className={cx("text-display font-semibold", value === null && "invisible")}>{value ?? 10}</span>
@@ -314,6 +322,7 @@ export function RatingEditor({ item, instant, onClose, onSave }: { item: Item; i
             <ScoreScale label={`Your score for ${target}, out of 10`} value={value} follow disabled={saving} onPick={pick} onCommit={(n) => void save(n)} />
             <ScaleEnds />
           </div>
+          {scope === "show" && friends.map((f) => <FriendScore key={f._id} friend={f} className="text-caption text-fg-muted" />)}
         </div>
         {item.type === "series" && <div className="flex flex-col gap-3">
           <p className="text-body font-medium">Watch status</p>

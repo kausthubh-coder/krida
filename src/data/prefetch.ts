@@ -29,7 +29,7 @@ export function usePrefetchTitle(to: string) {
     timer.current = setTimeout(() => {
       void getMeta(type as MediaType, id).catch(() => {});
       for (const query of [api.progress.forTitle] as const) convex.prewarmQuery({ query, args: { token, imdbId: id }, extendSubscriptionFor: KEEP_MS });
-      for (const query of [api.simkl.forTitle, api.ratings.details] as const)
+      for (const query of [api.simkl.forTitle, api.ratings.details, api.ratings.friends] as const)
         convex.prewarmQuery({ query, args: { token, id }, extendSubscriptionFor: KEEP_MS });
     }, INTENT_MS);
   }, [convex, token, to]);

@@ -5,7 +5,7 @@ import { ConvexError } from "convex/values";
 import { toast } from "../ui/toast";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
-import { syncableStatus, watchStatusOf } from "../../convex/lib/watchStatus";
+import { scoreMarksWatched, syncableStatus, watchStatusOf } from "../../convex/lib/watchStatus";
 import { mineFrom, type MineRow } from "../../convex/lib/libraryViews";
 import { aliasesOf, canonicalWith } from "../../convex/lib/titleIds";
 import { ownRowsOf, playedOf, simklRowsOf, useOwnRows, usePlayed, useSimklRows, type Played } from "./rows";
@@ -206,8 +206,8 @@ export function useRate() {
     const patch = patchMine(item, (row) => {
       const scored = whole ? { ...row, rating: rating ?? undefined } : row;
       if (state) return choose(scored, item, state);
-      // Mirrors ratings.save: scoring a movie you haven't marked means you saw it.
-      return whole && rating !== null && item.type === "movie" && !row.local && row.tracked !== "completed"
+      // Mirrors ratings.save: scoring a movie in Plan to watch, or one you haven't marked, means you saw it.
+      return whole && rating !== null && item.type === "movie" && scoreMarksWatched(row.local, row.tracked)
         ? choose(scored, item, "completed") : scored;
     });
     return sync.optimistic(patch, set({ token, item, ...change }));
