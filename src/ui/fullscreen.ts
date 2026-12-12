@@ -7,7 +7,7 @@ import { android } from "./android";
  * only allow it from a click or a key, so it can't carry over to the next visit. iPhones can't do it at all. The
  * Android app has no browser bars to hide, and its player is always full screen (useAndroidWatching).
  */
-export const canFullscreen = () => !android && document.fullscreenEnabled === true;
+export const canFullscreen = () => !android && (appWindow()?.platform === "macos" || document.fullscreenEnabled === true);
 
 /**
  * Krida for Windows and Mac from 0.1.8, whose window can be full screen while the page isn't: it opens that way when
@@ -57,12 +57,15 @@ export function unlockOrientation() {
 
 /** `landscape` turns a phone sideways once it's full screen; leaving full screen lets it turn freely again. */
 export function toggleFullscreen({ landscape = false } = {}) {
+  const app = appWindow();
   // Refused without a click or key (or by the browser's own settings): nothing to tell anyone, it just stays as it was.
   if (isFullscreen()) {
     unlockOrientation();
-    const app = appWindow();
     if (app) app.setFullscreen?.(false);
     else void document.exitFullscreen().catch(() => {});
+  } else if (app?.platform === "macos") {
+    // WebKit's element fullscreen moves the page away from the window holding mpv's picture.
+    app.setFullscreen?.(true);
   } else {
     void document.documentElement
       .requestFullscreen({ navigationUI: "hide" })

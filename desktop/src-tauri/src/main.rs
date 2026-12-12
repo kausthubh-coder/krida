@@ -76,7 +76,7 @@ const BRIDGE: &str = r#"
     if (e.repeat) return;
     if (e.key === "F11") {
       e.preventDefault();
-      if (desktop.isFullscreen()) set(false);
+      if (mac || desktop.isFullscreen()) set(!desktop.isFullscreen());
       else document.documentElement.requestFullscreen({ navigationUI: "hide" }).catch(() => {});
     } else if (e.key === "Escape" && desktop.isFullscreen() && !e.defaultPrevented) {
       // A browser leaves full screen on Esc by itself; WebView2 leaves it to the app. Esc the page used (a menu
@@ -253,6 +253,8 @@ fn main() {
                 // No full screen in a Space of its own (set_window_fullscreen says why): the green button zooms.
                 let ns = window.ns_window()? as *const objc2_app_kit::NSWindow;
                 let ns = unsafe { &*ns };
+                // AppKit shadows the edges of the player scrims through the transparent window, across mpv's picture.
+                ns.setHasShadow(false);
                 ns.setCollectionBehavior(ns.collectionBehavior() | objc2_app_kit::NSWindowCollectionBehavior::FullScreenNone);
                 // The page sees full screen from the start; the window takes it as it shows (on_page_load).
                 MAC_FULLSCREEN.store(full, Ordering::SeqCst);

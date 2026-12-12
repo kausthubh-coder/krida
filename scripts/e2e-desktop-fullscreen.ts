@@ -14,9 +14,9 @@ const repo = resolve(import.meta.dirname, "..");
 const main = readFileSync(resolve(repo, "desktop/src-tauri/src/main.rs"), "utf8");
 const raw = main.match(/const BRIDGE: &str = r#"([\s\S]*?)"#;/)?.[1];
 if (!raw) throw new Error("No BRIDGE in main.rs");
-const bridge = raw
+const bridge = (platform: "windows" | "macos") => raw
   .replace("__VERSION__", "0.1.8")
-  .replaceAll("__PLATFORM__", "windows")
+  .replaceAll("__PLATFORM__", platform)
   .replace("__NOTES__", '""')
   .replace("__HOME__", '"/"');
 
@@ -36,6 +36,8 @@ const tauri = `
     core: { invoke: (command, args) => {
       if (command === "open_fullscreen") return Promise.resolve(open());
       if (command === "set_open_fullscreen") return Promise.resolve(void sessionStorage.setItem("openFullscreen", args.on ? "on" : "off"));
+      if (command === "window_fullscreen") return Promise.resolve(w.full);
+      if (command === "set_window_fullscreen") { w.calls.push(args.on); w.full = args.on; return Promise.resolve(); }
       if (command === "update_status") return Promise.resolve({ state: "current" });
       return Promise.reject(new Error("not in this test: " + command));
     } },
@@ -74,7 +76,7 @@ const settled = async (page: Page, want: { page: boolean; window: boolean; calls
 };
 
 try {
-  const a = await app([tauri, bridge]);
+  const a = await app([tauri, bridge("windows")]);
   await a.goto(`${s.url}/settings/display`, { waitUntil: "domcontentloaded" });
   await fullSwitch(a).waitFor();
   const opened = await state(a);
@@ -126,6 +128,26 @@ try {
   await openSwitch(a).click();
   check("turning it off tells the app", (await a.evaluate(() => sessionStorage.getItem("openFullscreen"))) === "off");
   await a.screenshot({ path: resolve(repo, ".artifacts/desktop-fullscreen/settings.png") });
+
+  const mac = await app([tauri, bridge("macos")]);
+  await mac.goto(`${s.url}/settings/display`, { waitUntil: "domcontentloaded" });
+  await fullSwitch(mac).waitFor();
+  const expectMac = async (name: string, full: boolean, calls: string) => {
+    const current = await settled(mac, { page: false, window: full, calls });
+    check(name, !current.page && current.window === full && current.calls === calls, JSON.stringify(current));
+  };
+  await mac.keyboard.press("Escape");
+  await expectMac("Esc leaves the Mac window's fullscreen", false, "false");
+  await mac.keyboard.press("F11");
+  await expectMac("F11 takes only the Mac window fullscreen", true, "false,true");
+  await mac.keyboard.press("F11");
+  await expectMac("F11 leaves the Mac window's fullscreen", false, "false,true,false");
+  await fullSwitch(mac).click();
+  await expectMac("Settings takes only the Mac window fullscreen", true, "false,true,false,true");
+  await mac.keyboard.press("Escape");
+  await expectMac("Esc leaves fullscreen entered from Settings", false, "false,true,false,true,false");
+  await mac.keyboard.press("f");
+  await expectMac("F takes only the Mac window fullscreen", true, "false,true,false,true,false,true");
 
   // An app from before 0.1.8 can't open full screen, and a browser has no app to ask.
   const old = await app([tauri, `window.kridaDesktop = { version: "0.1.7", fullscreen: () => {} };`]);

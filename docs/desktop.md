@@ -126,7 +126,9 @@ Updates don't ask. The site calls it Krida for Mac (`platform` in the bridge, `d
 - **Full screen** (from 0.1.10): a window with a Space of its own has nothing under it, so mpv's picture landed in
   front of the page (controls hidden) or behind it (black, controls working). The Mac's full screen is Tauri's simple
   full screen instead, in the window's own Space (`set_window_fullscreen` and `window_fullscreen` in `main.rs`, which
-  the bridge uses on a Mac), and the green button zooms rather than opening a Space. Windows is unchanged.
+  the bridge uses on a Mac), and the green button zooms rather than opening a Space. Krida's full-screen button,
+  F and F11 use the app window directly on a Mac. Calling `requestFullscreen` first lets WebKit move the page
+  into its own window and leave mpv behind.
 - **SDR on a Mac** (from 0.1.10): mpv maps HDR to SDR itself (`--target-colorspace-hint=no`) rather than asking macOS
   for HDR output, which a MacBook's screen offers and the Mac mini's monitor doesn't. Asking for it was the other
   likely reason a MacBook Air showed black (December 2026), and couldn't be tested without such a screen.
@@ -137,7 +139,8 @@ Updates don't ask. The site calls it Krida for Mac (`platform` in the bridge, `d
   and when the player closes. Older apps send what mpv told the page (decoder, film's colours, its last 40 reports).
 - **See-through page**: WKWebView draws no background only with Tauri's `macos-private-api` (`Cargo.toml`,
   `app.macOSPrivateApi` in `tauri.conf.json`), and even then it paints white under a see-through page until the
-  window's background colour is cleared as well (`main.rs`). Neither changes anything on Windows.
+  window's background colour is cleared as well (`main.rs`). The Mac window's shadow is off because AppKit
+  draws it along the edges of the controls' fading scrims, leaving dark horizontal lines over the picture.
 - **Build**: `cd desktop && npm ci && npx tauri build --debug --bundles app` makes
   `src-tauri/target/debug/bundle/macos/Krida.app`, on Homebrew's mpv. `tauri.macos.conf.json` drops the Windows
   mpv.exe and the installer, and `fetch-mpv.mjs` skips itself.
@@ -149,6 +152,9 @@ Updates don't ask. The site calls it Krida for Mac (`platform` in the bridge, `d
   socket: `printf '{"command":["get_property","hwdec-current"]}\n' | nc -U -w 1 $TMPDIR/krida-mpv-<pid>-1.sock`.
   `KRIDA_DATA_DIR` doesn't separate sign-ins here (WKWebView has no data folder to point at); it still keeps the run
   from handing over to another open Krida.
+  On a Mac, pause a bright scene with the controls visible and check that there are no lines across the picture.
+  Enter and leave full screen with the player button, F, and F11, then check that both the paused frame and controls
+  stay visible throughout. Repeat while playing and on a second display if available.
 
 ## Build and release
 
