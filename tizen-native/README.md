@@ -70,7 +70,7 @@ The runs save their results in `.artifacts/native/`.
 - `--remote` runs the native TV code alongside mobile browsers. It checks room selection, search, casting, guest approval, a busy TV, playback moving both ways and disconnect. The second TV is an idle registration.
 - `render.mjs` draws the saved screens as PNGs (`render.mjs slow-home-empty slow-opening` for named ones). They use this machine's fonts and renderer: they show layout, spacing and focus, not Samsung's type or motion.
 
-The SDK produces `bin/Release/tizen10.0/KridaNtv01-0.4.2.tpk` under this directory. The default SDK certificate is for development. Use a Samsung TV signing profile containing the TV's device ID for a real install. Keep the author certificate for subsequent updates. A sideloaded app can't update itself: each version is a new signed install. Bump `version` in `tizen-manifest.xml` and `Api.Build` together.
+The SDK produces `bin/Release/tizen10.0/KridaNtv01-0.5.0.tpk` under this directory. The default SDK certificate is for development. Use a Samsung TV signing profile containing the TV's device ID for a real install. Keep the author certificate for subsequent updates. A sideloaded app can't update itself: each version is a new signed install. Bump `version` in `tizen-manifest.xml` and `Api.Build` together.
 
 ## TV checks
 

@@ -23,7 +23,7 @@ sealed class Api
         this.site = site;
     }
 
-    public const string Build = "0.4.2";
+    public const string Build = "0.5.0";
     public string ShareUrl(string code) => web + "/remote?code=" + Uri.EscapeDataString(code);
     public Uri SyncUrl => new UriBuilder(cloud) {
         Scheme = cloud.StartsWith("https:") ? "wss" : "ws", Path = "/api/1.46.0/sync"
