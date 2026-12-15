@@ -172,6 +172,9 @@ createRoot(document.getElementById("root")!).render(
             <BrowserRouter>
               <Routes>
                 <Route path="/join" element={<JoinTemporary />} />
+                <Route path="/invite" element={<ProfileGate />} />
+                <Route path="/verify" element={<ProfileGate />} />
+                <Route path="/reset" element={<ProfileGate />} />
                 <Route element={<Gate />}>
                   <Route path="tv-login" element={<ApproveTv />} />
                   <Route

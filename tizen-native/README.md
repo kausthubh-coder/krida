@@ -10,7 +10,7 @@ Krida for Samsung TV is an app with a native NUI interface and Tizen Multimedia 
 - A poster or backdrop is fitted to its view once. Its view never changes size afterwards: it is scaled, and a row's cards have one shape (2:3) in every row for that. Resizing such a view left the picture at its first size on the TV.
 - `Scene.cs` has the type sizes, spacing and helpers every screen uses (`T`, `Button`, `Poster`, `Ring`, `Dots`). Use them before adding a number.
 - Nothing waits for the network before drawing. Profiles, each profile's Home and Library, the public rows and title details are kept on disk (`Disk.cs`) and shown at once, then replaced when the server answers. Pictures are downloaded once into a disk cache (`Art`) and shown from there.
-- A new TV opens on Sign in to Krida. Scan the code with a phone signed in to a personal profile, or enter your personal profile name and password with the remote. Both routes open "Who’s watching?" for that account. The TV remembers the account and starts at the picker next time. A profile with a PIN asks for it every time. "Sign out of this TV" clears the sign-ins and returns to the QR code.
+- A new TV opens on Sign in to Krida. Scan the code with a phone signed in to a personal profile, or enter your account email and password with the remote. Both routes open "Who’s watching?" for that account. The TV remembers the account and starts at the picker next time. A profile with a PIN asks for it every time. "Sign out of this TV" clears the sign-ins and returns to the QR code.
 - The timeline's pictures come from `/api/frame?…&jpeg=384`: the same keyframe the site decodes in the browser, decoded on the server (`server/thumb.ts`) because the TV's one video decoder is playing the film. Against a server without that mode the app shows the time instead of pictures. Pausing prepares nearby pictures. Holding an arrow prioritizes the middle picture and fills the strip when you let go.
 - A film starts in the profile's languages from Settings on the site (`prefs.audioLang`, `prefs.subLang`), chosen when the file opens and before anything plays (`ChooseTracks`). A choice made in Audio and subtitles is kept on the TV per profile and title, and wins the next time that title plays. The "Play" log line names the audio and subtitles the TV ended up with.
 - The app reports failures and a few timings (profiles, Home data, time to the picture, timeline pictures) to `logs:report` with platform `tizen-native`. Read them with `node scripts/logs.mjs --prod`.
@@ -37,6 +37,10 @@ From the repository root, with .NET 8, Node, ffmpeg and ffprobe on PATH, run
 
 ```sh
 npm run build:tizen
+npm run qa -- up
+dotnet run -c Release --project tizen-native/qa -- --accounts
+dotnet run -c Release --project tizen-native/qa -- --accounts --pair
+npm run qa -- down
 npm run qa -- up --shared-viewers
 dotnet run -c Release --project tizen-native/qa -- --slow
 dotnet run -c Release --project tizen-native/qa -- --previews
@@ -72,7 +76,7 @@ The SDK produces `bin/Release/tizen10.0/KridaNtv01-0.4.2.tpk` under this directo
 
 The host test can't show Samsung's renderer, motion, decoder or Wi-Fi. Check these on the TV.
 
-- On a signed-out TV, check that no names appear before sign-in. Compare the six characters on your phone and TV before approving. Check that the picker appears, then sign out and try the name and password route.
+- On a signed-out TV, check that no names appear before sign-in. Compare the six characters on your phone and TV before approving. Check that the picker appears, then sign out and try the email and password route.
 - The profile picker fills the panel. Moving down makes the next profile bigger and brighter. A profile this TV has opened before opens on OK with last time's Home. A profile with a PIN shows the PIN pad and opens on the fourth digit.
 - Home opens on a featured title with Play under the remote and More info beside it. Its trailer starts muted after a rest. Down goes to the rows. The selected card is wide with its facts under it. Rows remember their card. Switch between Search, Home and Library. The menu highlight should arrive with its label and the previous page should disappear immediately.
 - Try single presses, holds and quick reversals on Home. The wide card's outline should stay exactly where it is on every press, and never stand empty. Left and Right slide the posters one place behind it while the picture inside dissolves into the next and the words under it fade in. On Down and Up the picture dissolves the same way, and the row's name, posters and description settle a short distance into place around it. A held button changes the picture at once, without fades. Posters should never cover the description. The menu stays still. In Library and Search, the outline moves to the card and the wall scrolls only when the outline reaches its last whole row.

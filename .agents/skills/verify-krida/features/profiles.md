@@ -1,40 +1,23 @@
 # Profile gate and sign-in
 
-On a new device, choose a personal profile and use its password or scan its QR code from a phone. A wrong password
-keeps you on the gate. A signed-in device shows this account's profiles. Each opens with a PIN, a password or one tap.
-
-## Sub-features
-
-- `gate-list` shows personal profiles as named buttons. Shared viewers appear on Samsung TV and on other devices after password or QR sign-in. See [Samsung TV](tizen.md) for the trust and switching checks.
-- `gate-sign-in` signs in with the right password and opens Home.
-- `gate-wrong` refuses a wrong password with "Wrong password. Check it and try again."
-- `gate-switch` goes back to the list with `Switch profile`.
-- `gate-pin` shows the number pad (group `PIN pad`, keys `1`…`9`, `Switch profile`, `0`, `Delete`) when the profile
-  has a PIN and the browser has a device token; it signs in on the fourth digit, and "Wrong PIN. Try again." shakes
-  the dots. `Use password` switches to the password form.
-
-## How to get to it (user POV)
-
-- Open the site while signed out.
-- Sign out from the profile menu in the dock.
+A fresh browser shows email and password, phone approval and recovery. No profile names appear.
+Use the email and password in the QA session, then choose a profile. The picker only lists this household.
+Switch profile keeps the device signed in. Sign out removes its access.
 
 ## Driving it with Playwright
 
-Preconditions: QA app up; signed out (a fresh browser context is signed out).
-
-- **List.** Open the URL. `page.getByRole("button", { name: "Regress-QA-one", exact: true })` is visible.
-- **Wrong password.** Click it, fill `getByRole("textbox", { name: "Password" })` with `nope`, click
-  `getByRole("button", { name: "Sign in", exact: true })`. The text "Wrong password. Check it and try again." shows.
-- **Sign in.** Fill the real password and sign in. `getByRole("link", { name: "Krida home" })` shows.
-- **Proof.** Screenshot and aria snapshot of the gate with the password filled and of Home after.
-- **PIN.** `node scripts/e2e-pin.ts` checks keyboard sign-in, the phone keypad and recovery after revocation.
+- Use `signIn(page, url, profiles[0])` from `scripts/lib/qa.ts`. It handles the QA account and the older profile-name flow.
+- `node scripts/e2e-account.ts` checks the signed-out screen, a wrong password, phone approval, a PIN and revocation.
+- `node scripts/e2e-account-invite.ts` checks the invite on another device, profile management and changing the password.
+- Run `node scripts/e2e-pin.ts` last. It sets a PIN, enters it by keyboard and touch, then replays a revoked device token.
+- `npm run qa -- up --shared-viewers` keeps the old profile-name fixture for older TV flows.
 
 ## Gotchas
 
-- Five wrong passwords lock the profile for a while (`failedAttempts`, `lockedUntil`). Don't loop on wrong passwords.
+- Five wrong passwords lock the account for a while (`failedAttempts`, `lockedUntil`). Don't loop on wrong passwords.
 - The session lives in `localStorage` under `krida.session`; a new browser context starts signed out.
 - Switch profile keeps `krida.device`. Sign out revokes it and all linked sessions. The next visit requires a password or phone approval.
 - On a fresh QA app run `node scripts/e2e-account.ts` to scan a desktop QR, approve on a phone, create a PIN profile,
   switch to one tap and revoke one device or all other devices from the phone. Check Settings → Account after reload.
 - Five wrong PINs lock that profile's PIN for 15 minutes (`pinFailedAttempts`, `pinLockedUntil`); the password still
-  works. Changing or resetting the password removes the PIN.
+  works. Account password changes preserve the PIN.

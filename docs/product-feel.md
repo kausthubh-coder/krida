@@ -1,6 +1,6 @@
 # Krida — product feel
 
-**Who:** two friends sharing an account. Each keeps a personal profile. On a signed-in device, a profile can open with a password, a PIN or one tap. They know the app well after a week.
+**Who:** two friends with separate accounts. Each household picks a profile on a signed-in device, with a PIN or one tap. They know the app well after a week.
 
 **How often:** a few evenings a week, one long session at a time (an episode or a film, 30–180 min). Most time is spent in
 the player; browsing is short and goal-directed ("put on Dune", "next episode").

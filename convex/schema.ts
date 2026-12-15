@@ -189,9 +189,29 @@ export const sourceSummaryValidator = v.object({
 export const sourceFallbackValidator = v.object({ index: v.number(), key: v.string(), resolution: v.string() });
 
 export default defineSchema({
+  accounts: defineTable({
+    email: v.string(),
+    verified: v.optional(v.boolean()),
+    primary: v.id("profiles"),
+    friends: v.array(v.id("accounts")),
+    passwordHash: v.string(),
+    salt: v.string(),
+    failedAttempts: v.number(),
+    lockedUntil: v.optional(v.number()),
+    mailAt: v.optional(v.number()),
+  }).index("by_email", ["email"]),
+
+  accountLinks: defineTable({
+    account: v.id("accounts"),
+    kind: v.union(v.literal("invite"), v.literal("reset"), v.literal("verify")),
+    email: v.optional(v.string()),
+    hash: v.string(),
+    expiresAt: v.number(),
+  }).index("by_hash", ["hash"]).index("by_kind", ["account", "kind"]),
+
   profiles: defineTable({
     name: v.string(),
-    // Existing profiles and devices belong to the original Krida account (unset).
+    // Account id after migration. Older installations used a free-form label or no value.
     account: v.optional(v.string()),
     // Added from Account settings. These profiles never have a password of their own.
     managed: v.optional(v.boolean()),
@@ -216,7 +236,7 @@ export default defineSchema({
     prepare: v.optional(v.boolean()),
     recsJobId: v.optional(v.id("_scheduled_functions")),
     expiresAt: v.optional(v.number()),
-  }).index("by_account", ["account"]),
+  }).index("by_account", ["account"]).index("by_name", ["name"]),
 
   temporaryInvites: defineTable({
     roomId: v.id("rooms"),
@@ -418,6 +438,7 @@ export default defineSchema({
   }).index("by_install", ["install"]).index("by_profile", ["profileId", "seen"]).index("by_code", ["codeHash"]),
 
   tvLogins: defineTable({
+    accountOnly: v.optional(v.boolean()),
     desktop: v.optional(v.boolean()),
     // On a new TV the phone supplies the profile when it approves the request.
     profileId: v.optional(v.id("profiles")),

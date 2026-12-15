@@ -8,6 +8,7 @@
  * @module
  */
 
+import type * as accounts from "../accounts.js";
 import type * as admin from "../admin.js";
 import type * as aiPicks from "../aiPicks.js";
 import type * as aiWrapped from "../aiWrapped.js";
@@ -19,6 +20,7 @@ import type * as engine from "../engine.js";
 import type * as functions from "../functions.js";
 import type * as http from "../http.js";
 import type * as invites from "../invites.js";
+import type * as lib_accounts from "../lib/accounts.js";
 import type * as lib_aiPicks from "../lib/aiPicks.js";
 import type * as lib_auth from "../lib/auth.js";
 import type * as lib_deployment from "../lib/deployment.js";
@@ -70,6 +72,7 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  accounts: typeof accounts;
   admin: typeof admin;
   aiPicks: typeof aiPicks;
   aiWrapped: typeof aiWrapped;
@@ -81,6 +84,7 @@ declare const fullApi: ApiFromModules<{
   functions: typeof functions;
   http: typeof http;
   invites: typeof invites;
+  "lib/accounts": typeof lib_accounts;
   "lib/aiPicks": typeof lib_aiPicks;
   "lib/auth": typeof lib_auth;
   "lib/deployment": typeof lib_deployment;

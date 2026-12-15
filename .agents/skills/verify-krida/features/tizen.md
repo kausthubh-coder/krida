@@ -4,7 +4,7 @@ The native test presses remote keys through the app's real code on this machine.
 [its README](../../../../tizen-native/README.md) on a fresh QA session: the main run, `--slow` and `--pair`, then
 `render.mjs`. On a new TV, check that the first screen offers QR and password sign-in without showing any
 names. Both routes must stop on "Who’s watching?". Check Back, switching profiles, PIN entry and sign-out.
-Run `--pair` with fresh QA data to check both account approval and the second personal profile's own QR code.
+Run `--accounts` and `--accounts --pair` on the default QA app. Run `--pair` with fresh `--shared-viewers` QA data to check both account approval and the second personal profile's own QR code.
 
 - Read `.artifacts/native/journeys.md`: presses and time per task, against budgets. A change that adds a press or a
   wait fails the run; decide whether the budget or the change is wrong.

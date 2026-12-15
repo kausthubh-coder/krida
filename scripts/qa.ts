@@ -56,7 +56,7 @@ if (command === "up") {
     const session: QaSession = { url: `http://127.0.0.1:${port}`, convexUrl: backend.url, siteUrl: backend.siteUrl, profiles, pids: { backend: backend.pid, vite: vitePid, providers: providersPid }, tree: repo };
     writeFileSync(SESSION_FILE, `${JSON.stringify(session, null, 2)}\n`);
     console.log(`\nKrida is up at ${session.url}`);
-    for (const p of profiles) console.log(`  profile ${p.name}, password ${p.password}`);
+    for (const p of profiles) console.log(`  ${p.email ?? p.name} · ${p.name} (password in .qa/session.json)`);
     console.log(`Backend ${backend.url} (local, throwaway). Logs in .qa/. Stop with: npm run qa -- down`);
   } catch (error) {
     stopTree(vitePid);

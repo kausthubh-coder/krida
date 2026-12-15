@@ -40,7 +40,8 @@ export function Watch() {
     join({ token, roomId: id }).catch((e) => setJoinError(errorMessage(e, "Couldn't join this party")));
     // Walking away from a party keeps you in it (the header takes you back); a solo room just ends.
     const leaveIfSolo = () => {
-      if (kind.current !== "party") void leave({ token, roomId: id });
+      // The effect can restart before the first room response. Leaving then drops a newly joined guest.
+      if (kind.current === "solo") void leave({ token, roomId: id });
     };
     window.addEventListener("pagehide", leaveIfSolo);
     return () => {
@@ -96,7 +97,7 @@ function Room({ room }: { room: RoomData }) {
   const navigate = useNavigate();
   // lastSeenAt is the server's time; a device clock 20 s off would show everyone as away.
   const now = useServerNow(5000);
-  const profiles = useQuery(api.profiles.list);
+  const profiles = room.members;
   // One side panel at a time, beside the picture: the party, or the show's episodes.
   const [panel, setPanel] = useState<"party" | "episodes" | null>(null);
   const partyOpen = panel === "party";
@@ -164,7 +165,7 @@ function Room({ room }: { room: RoomData }) {
   const exit = () => (canGoBack() ? navigate(-1) : navigate("/"));
   const pickedBy =
     room.requestedBy && room.requestedBy !== me._id
-      ? profiles?.find((p) => p._id === room.requestedBy)?.name
+      ? profiles.find((p) => p._id === room.requestedBy)?.name
       : undefined;
   const togglePanel = () => setPanel((p) => (p === "party" ? null : "party"));
   const episodesOpen = panel === "episodes" && media.type === "series";

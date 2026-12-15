@@ -71,8 +71,8 @@ sealed partial class App
         if (Device == null)
         {
             bool nameStep = loginName == null;
-            Text(nameStep ? "Enter your name" : "Enter your password",456,85,1008,T.Display,1,true,"center");
-            Text(nameStep ? "Use your personal profile name in Krida." : loginName,456,170,1008,T.Body,T.Dim,false,"center");
+            Text(nameStep ? "Enter your email" : "Enter your password",456,85,1008,T.Display,1,true,"center");
+            Text(nameStep ? "You can also use your old profile name." : loginName,456,170,1008,T.Body,T.Dim,false,"center");
             Box(456,246,1008,78,T.Glass,true,T.Card);
             Text(nameStep ? entry : new string('•',Math.Min(entry.Length,36)),480,257,960,T.Heading,1,true,"center");
             if (busy) Dots(930,340);

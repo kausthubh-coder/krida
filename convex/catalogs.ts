@@ -1,3 +1,4 @@
+import { circle } from "./lib/accounts";
 import { v } from "convex/values";
 import { query, type QueryCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
@@ -7,7 +8,7 @@ import { publicProfile, requireProfile } from "./lib/auth";
 async function friendRowsFor(ctx: QueryCtx, me: Doc<"profiles">) {
   if (me.sharedViewer) return [];
   const friends = [];
-  for (const other of await ctx.db.query("profiles").collect()) {
+  for (const other of await circle(ctx, me)) {
     if (other._id === me._id || other.expiresAt !== undefined || other.sharedViewer) continue;
     const progress = await ctx.db
       .query("progress")

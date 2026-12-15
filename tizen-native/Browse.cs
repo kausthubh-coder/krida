@@ -133,7 +133,7 @@ sealed partial class App
         try
         {
             // Start both before a cached profile can open and attach its session to later calls.
-            var results = await Task.WhenAll(api.Call("profiles:trustedAccount",new { deviceToken = device }), api.Call("profiles:list"));
+            var results = await Task.WhenAll(api.Call("profiles:trustedAccount",new { deviceToken = device }), api.Call("profiles:list",new { deviceToken = device }));
             if (Device != device) return;
             if (!(results[0] is JObject account)) { SignOutTv(); return; }
             var all = (JArray)results[1];
@@ -502,7 +502,7 @@ sealed partial class App
             if (pin) { /* The fourth digit submits a PIN. */ }
             else if (signing && Device == null && loginName == null)
             {
-                if (entry.Trim().Length == 0) { Notify("Enter your name"); return; }
+                if (entry.Trim().Length == 0) { Notify("Enter your email"); return; }
                 loginName = entry.Trim();
                 OpenKeyboard(true);
             }
@@ -515,7 +515,7 @@ sealed partial class App
         else if (value == "Clear") entry = "";
         else if (value == "Delete") { if (entry.Length > 0) entry = entry.Substring(0, entry.Length - 1); }
         else if (value == "ABC" || value == "abc" || value == "#+=") keyboard = value == "ABC" ? 1 : value == "abc" ? 0 : 2;
-        else if (entry.Length < 128 && (value == "Space" || value.Length == 1) && (!pin || char.IsDigit(value[0])))
+        else if (entry.Length < (signing ? 256 : 128) && (value == "Space" || value.Length == 1) && (!pin || char.IsDigit(value[0])))
             entry += value == "Space" ? " " : value;
         if (pin && entry.Length == 4) await Run(Login);
         if (!signing && Page == Screen.Keyboard && entry.Trim() != pendingText) QueueSearch();

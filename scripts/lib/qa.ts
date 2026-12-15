@@ -7,7 +7,7 @@ import type { Page } from "playwright-core";
 
 // What browser scripts share: where the QA app is, which profiles they may use, how to sign in, how to fail.
 
-export type QaProfile = { name: string; password: string };
+export type QaProfile = { name: string; password: string; email?: string };
 export type QaSession = { url: string; convexUrl: string; siteUrl: string; profiles: QaProfile[]; pids: { backend?: number; vite?: number; providers?: number }; tree: string };
 
 export const SESSION_FILE = resolve(import.meta.dirname, "../../.qa/session.json");
@@ -51,7 +51,7 @@ export function qaProfiles(names: (string | undefined)[]): QaProfile[] {
     assertQaProfile(name);
     const password = session?.profiles.find((p) => p.name === name)?.password ?? process.env.KRIDA_QA_PASSWORD;
     if (!password) throw new Error(`No password for ${name}: set KRIDA_QA_PASSWORD.`);
-    return { name, password };
+    return { name, password, email: session?.profiles.find(p => p.name === name)?.email };
   });
 }
 
@@ -79,10 +79,13 @@ export function convexUrls(): { url: string; siteUrl?: string } {
 /** Signs a QA profile in through the backend, for scripts that seed or read data without a browser. */
 export async function convexSignIn(client: ConvexHttpClient, profile: QaProfile) {
   assertQaProfile(profile.name);
-  const profiles = (await client.query(makeFunctionReference<"query">("profiles:list"), {})) as { _id: string; name: string }[];
+  const device = profile.email && await client.mutation(makeFunctionReference<"mutation">("accounts:login"), {
+    email: profile.email, password: profile.password, label: "QA script",
+  });
+  const profiles = (await client.query(makeFunctionReference<"query">("profiles:list"), device || {})) as { _id: string; name: string }[];
   const found = profiles.find((p) => p.name === profile.name);
   if (!found) throw new Error(`No profile named ${profile.name} on this backend.`);
-  const result = (await client.mutation(makeFunctionReference<"mutation">("profiles:signIn"), { profileId: found._id, password: profile.password })) as { token?: string; message?: string };
+  const result = (await client.mutation(makeFunctionReference<"mutation">("profiles:signIn"), { profileId: found._id, password: profile.password, ...device })) as { token?: string; message?: string };
   if (!result.token) throw new Error(result.message ?? `Couldn't sign in as ${profile.name}`);
   return { ...found, token: result.token };
 }
@@ -92,11 +95,16 @@ export async function signIn(page: Page, url: string, profile: QaProfile) {
   assertQaProfile(profile.name);
   // The first load of a fresh dev server waits for Vite to bundle dependencies.
   await page.goto(url, { waitUntil: "domcontentloaded", timeout: 180_000 });
-  await page.getByRole("button", { name: profile.name, exact: true }).click({ timeout: 60_000 });
-  await page.getByRole("textbox", { name: "Password" }).fill(profile.password);
+  if (profile.email) await page.getByLabel("Email", { exact: true }).fill(profile.email, { timeout: 60_000 });
+  else {
+    await page.getByRole("button", { name: "Use profile name" }).click({ timeout: 60_000 });
+    await page.getByLabel("Profile name", { exact: true }).fill(profile.name);
+  }
+  await page.getByLabel("Password", { exact: true }).fill(profile.password);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  if (profile.email) await page.getByRole("button", { name: profile.name, exact: true }).click();
   // Signed in once the gate is gone (a sideways phone shows no wordmark to wait for).
-  await page.getByRole("textbox", { name: "Password" }).waitFor({ state: "detached", timeout: 60_000 });
+  await page.getByRole("heading", { name: /Who’s watching\?|^Sign in$/ }).waitFor({ state: "detached", timeout: 60_000 });
 }
 
 /**

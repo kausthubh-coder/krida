@@ -171,10 +171,10 @@ function useLiveRooms() {
  * button and the Party tab both read this, so they always agree.
  */
 export function usePartyEntry() {
-  const { me } = useAuthed();
+  const { token, me } = useAuthed();
   const party = useParty();
   const live = useLiveRooms();
-  const profiles = useQuery(api.profiles.list);
+  const profiles = useQuery(api.profiles.list, { token });
   const enter = useEnterParty();
   const { panelOpen, setPanelOpen, askToJoin } = usePartyUI();
   const others = (profiles ?? []).filter((p) => !p.temporary && p._id !== me._id);

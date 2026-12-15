@@ -1,6 +1,5 @@
 import { useMutation } from "convex/react";
 import { Pane } from "../../ui/bubbles";
-import { useQuery } from "convex-helpers/react/cache/hooks";
 import { toast } from "../../ui/toast";
 import { AnimatePresence, motion } from "motion/react";
 import { api } from "../../../convex/_generated/api";
@@ -20,14 +19,14 @@ const SWITCH_TTL_MS = 30_000;
  */
 export function SwitchPrompt({ room, panelOpen }: { room: RoomData; panelOpen: boolean }) {
   const { token, me } = useAuthed();
-  const profiles = useQuery(api.profiles.list);
+  const profiles = room.members;
   const answer = useMutation(api.rooms.answerSwitch);
   const cancel = useMutation(api.rooms.cancelSwitch);
   const playNow = useMutation(api.rooms.playNow);
   const request = room.switchRequest;
   // The ring counts down only while there's a request; ticking without one redrew this 4 times a second all film.
   const now = useServerNow(request ? 250 : null);
-  const name = (id?: string) => profiles?.find((p) => p._id === id)?.name ?? "Someone";
+  const name = (id?: string) => profiles.find((p) => p._id === id)?.name ?? "Someone";
 
   const mine = request?.by === me._id;
   // At most the whole time: the clock catches up a moment after a request arrives.

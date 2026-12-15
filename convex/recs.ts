@@ -1,3 +1,4 @@
+import { circle } from "./lib/accounts";
 import { ConvexError, v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import { query, type MutationCtx } from "./_generated/server";
@@ -77,7 +78,7 @@ export const others = query({
   handler: async (ctx, { token }) => {
     const me = await requireProfile(ctx, token);
     const out = [];
-    for (const p of await ctx.db.query("profiles").collect()) {
+    for (const p of await circle(ctx, me)) {
       if (p._id === me._id || p.expiresAt !== undefined) continue;
       const kept = await ctx.db.query("tastes").withIndex("by_profile", (q) => q.eq("profileId", p._id)).first();
       if (kept) out.push({ name: p.name, taste: kept.taste, at: kept.at });
@@ -109,7 +110,7 @@ export const rows = query({
   handler: async (ctx, { token }) => {
     const me = await requireProfile(ctx, token);
     const recs = await ctx.db.query("recs").withIndex("by_profile", (q) => q.eq("profileId", me._id)).collect();
-    const profiles = await ctx.db.query("profiles").collect();
+    const profiles = await circle(ctx, me);
     const rows: PersonalRow[] = [];
     for (const r of recs.filter((r) => r.kind !== "taste").sort((a, b) => a.order - b.order)) {
       if (r.items.length < 4) continue;

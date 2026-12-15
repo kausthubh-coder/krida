@@ -47,6 +47,16 @@ sealed partial class App
     async Task SignInByName(CancellationToken ct)
     {
         if (entry.Length == 0) { Notify("Enter your password"); return; }
+        if (loginName.Contains("@"))
+        {
+            var result = await api.Write("accounts:login", new { email = loginName, password = entry, label = "Samsung TV" });
+            ct.ThrowIfCancellationRequested();
+            entry = "";
+            if (!(result is JObject device)) { Notify("Check your email and password"); return; }
+            await OpenAccount(null,device);
+            return;
+        }
+        // Devices still using profile passwords can sign in until their household is migrated.
         var all = (JArray)await api.Call("profiles:list",ct:ct);
         ct.ThrowIfCancellationRequested();
         var who = all.FirstOrDefault(p => (bool?)p["temporary"] != true && (bool?)p["managed"] != true &&
@@ -64,8 +74,8 @@ sealed partial class App
     {
         StopPairing(false);
         Trusted(user);
-        Remember("token-" + id,(string)user["token"]);
-        Remember("profile",id);
+        if (!string.IsNullOrEmpty((string)user["token"])) Remember("token-" + id,(string)user["token"]);
+        if (id != null) Remember("profile",id);
         loginName = null;
         signing = false;
         entry = "";
@@ -85,7 +95,7 @@ sealed partial class App
     {
         try
         {
-            var response = Page == Screen.SignIn ? await api.Write("profiles:beginDeviceLogin") :
+            var response = Page == Screen.SignIn ? await api.Write("profiles:beginDeviceLogin",new { accountOnly = true }) :
                 await api.Write("profiles:beginTvLogin", new { profileId = PickerId });
             if (response == null || response.Type == JTokenType.Null) throw new InvalidOperationException();
             var code = (string)response["code"];
@@ -173,7 +183,7 @@ sealed partial class App
         Text("Scan the QR code with your phone.",226,462,900,T.Heading);
         Text("Check that the codes match, then approve",226,540,910,T.Title,T.Dim);
         Text("sign-in on your phone.",226,586,910,T.Title,T.Dim);
-        Button("Use name and password",226,710,80,!retryCode,key:"password",size:T.Title);
+        Button("Use email and password",226,710,80,!retryCode,key:"password",size:T.Title);
         if (busy) Dots(1400,494);
         else if (qrPath != null)
         {

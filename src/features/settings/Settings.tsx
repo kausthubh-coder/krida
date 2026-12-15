@@ -29,8 +29,8 @@ import { canFullscreen, toggleFullscreen, useFullscreen } from "../../ui/fullscr
 import { useInstall } from "../../ui/install";
 import { useAppUpdate } from "../../ui/appUpdate";
 import { useOpenFullscreen } from "../../data/desktop";
-import { Field, Group, SelectRow, Switch } from "./settingsParts";
-import { NameField, PinForm } from "./profileFields";
+import { Group, SelectRow, Switch } from "./settingsParts";
+import { NameField, PinForm, ProfileColour } from "./profileFields";
 import { AccountSection } from "./Account";
 import { SimklConnection } from "./simklSettings";
 import { Ratings } from "./ratingsSettings";
@@ -39,15 +39,6 @@ import { AppSettings } from "./appSettings";
 import { Downloads } from "./downloadsSettings";
 import { useDownloadCount } from "../downloads";
 
-const HUES: { hue: number; name: string }[] = [
-  { hue: 28, name: "Orange" },
-  { hue: 60, name: "Amber" },
-  { hue: 145, name: "Green" },
-  { hue: 205, name: "Teal" },
-  { hue: 255, name: "Blue" },
-  { hue: 300, name: "Violet" },
-  { hue: 340, name: "Pink" },
-];
 
 /** Krida on the home screen, opening full screen like an app. Gone once it's installed, or where it can't be. */
 function InstallApp() {
@@ -89,24 +80,7 @@ function ProfileSection() {
   return (
     <Group>
       {!me.sharedViewer && <NameField key={me.name} />}
-      <Field label="Colour">
-        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Profile colour">
-          {HUES.map(({ hue: h, name }) => (
-            <button
-              key={h}
-              role="radio"
-              aria-checked={me.hue === h}
-              aria-label={name}
-              onClick={() => void update({ token, hue: h })}
-              className={cx(
-                "press size-9 rounded-full ring-offset-2 ring-offset-surface",
-                me.hue === h ? "ring-2 ring-fg" : "hover:ring-2 hover:ring-fg-faint",
-              )}
-              style={{ background: `linear-gradient(140deg in oklch, oklch(0.72 0.13 ${h}), oklch(0.5 0.14 ${h + 30}))` }}
-            />
-          ))}
-        </div>
-      </Field>
+      <ProfileColour hue={me.hue} onChange={hue => void update({ token, hue })} />
     </Group>
   );
 }
@@ -219,7 +193,7 @@ function DisplaySection() {
 function PrivacySection() {
   const { token, me } = useAuthed();
   const update = useUpdateProfile();
-  const others = (useQuery(api.profiles.list) ?? []).filter((p) => !p.temporary && p._id !== me._id);
+  const others = (useQuery(api.profiles.list, { token }) ?? []).filter((p) => !p.temporary && p._id !== me._id);
   const friend = others.length === 1 ? others[0].name : "Others";
   return (
     <Group flat>

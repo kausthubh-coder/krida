@@ -74,6 +74,9 @@ describe("client logs", () => {
     expect(scrub('{"ticket":"abc.def","expires":5,"url":"https://w.dev"}')).toBe('{"ticket":"<redacted>","expires":5,"url":"https://w.dev"}');
     expect(scrub("/connect/simkl?code=9f8e7d&state=xyz")).toBe("/connect/simkl?code=<redacted>&state=<redacted>");
     expect(scrub("https://krida-tv.vercel.app/join#code=ABCD-1234")).toBe("https://krida-tv.vercel.app/join#code=<redacted>");
+    expect(scrub(JSON.stringify({ email: "qa@example.test", deviceToken: "device", current: 'a"b', next: "new", pin: "1234", proof: "qr" }))).toBe(
+      '{"email":"<redacted>","deviceToken":"<redacted>","current":"<redacted>","next":"<redacted>","pin":"<redacted>","proof":"<redacted>"}',
+    );
     expect(scrub('{"x-krida-session":"s3cr3t-tok","authorization":"Bearer abc.def-ghi"}')).toBe(
       '{"x-krida-session":"<redacted>","authorization":"Bearer <redacted>"}',
     );

@@ -105,7 +105,7 @@ export function startTelemetry() {
         session_recording: {
           maskAllInputs: false,
           // A playing <video> can't be recorded anyway, and its src may carry a session token.
-          blockSelector: "video",
+          blockSelector: "video, .ph-no-capture",
           recordHeaders: true,
           recordBody: true,
           maskCapturedNetworkRequestFn: scrubRequest,

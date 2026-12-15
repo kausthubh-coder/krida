@@ -8,6 +8,39 @@ import { errorMessage } from "../play";
 import { Button, cx } from "../../ui/ui";
 import { Field, inputClass } from "./settingsParts";
 
+const HUES: { hue: number; name: string }[] = [
+  { hue: 28, name: "Orange" },
+  { hue: 60, name: "Amber" },
+  { hue: 145, name: "Green" },
+  { hue: 205, name: "Teal" },
+  { hue: 255, name: "Blue" },
+  { hue: 300, name: "Violet" },
+  { hue: 340, name: "Pink" },
+];
+
+export function ProfileColour({ hue, onChange }: { hue: number; onChange: (hue: number) => void }) {
+  return (
+    <Field label="Colour">
+      <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Profile colour">
+        {HUES.map(({ hue: h, name }) => (
+          <button type="button"
+            key={h}
+            role="radio"
+            aria-checked={hue === h}
+            aria-label={name}
+            onClick={() => onChange(h)}
+            className={cx(
+              "press size-9 rounded-full ring-offset-2 ring-offset-surface",
+              hue === h ? "ring-2 ring-fg" : "hover:ring-2 hover:ring-fg-faint",
+            )}
+            style={{ background: `linear-gradient(140deg in oklch, oklch(0.72 0.13 ${h}), oklch(0.5 0.14 ${h + 30}))` }}
+          />
+        ))}
+      </div>
+    </Field>
+  );
+}
+
 export function NameField() {
   const { token, me } = useAuthed();
   const update = useMutation(api.profiles.update);
@@ -52,9 +85,10 @@ export function NameField() {
   );
 }
 
-export function PasswordForm() {
+export function PasswordForm({ onSaved }: { onSaved?: () => void }) {
   const { token, me } = useAuthed();
   const change = useMutation(api.profiles.changePassword);
+  const minimum = me.email ? 8 : 6;
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const [errors, setErrors] = useState<{ current?: string; next?: string }>({});
@@ -62,26 +96,28 @@ export function PasswordForm() {
 
   return (
     <form
-      className="flex flex-col gap-4"
+      className="ph-no-capture flex flex-col gap-4"
       onSubmit={async (e) => {
         e.preventDefault();
         if (!current) return setErrors({ current: "Enter your current password" });
-        if (next.length < 6) return setErrors({ next: "Use at least 6 characters" });
+        if (next.length < minimum) return setErrors({ next: `Use at least ${minimum} characters` });
         setSaving(true);
         try {
           const result = await change({ token, current, next });
           if (result.ok) {
             setCurrent("");
             setNext("");
-            // The PIN was hashed with the old password's salt, so the server removed it.
-            toast(me.hasPin ? "Password changed. Other devices were signed out, and your PIN was removed." : "Password changed. Other devices were signed out.");
+            onSaved?.();
+            toast(me.hasPin && !me.email ? "Password changed. Other devices were signed out, and your PIN was removed." : "Password changed. Other devices were signed out.");
           } else setErrors({ [result.field]: result.message });
+        } catch (err) {
+          setErrors({ current: errorMessage(err, "Couldn’t change your password. Try again.") });
         } finally {
           setSaving(false);
         }
       }}
     >
-      <input type="text" autoComplete="username" className="hidden" readOnly value="" aria-hidden tabIndex={-1} />
+      <input type="text" autoComplete="username" className="hidden" readOnly value={me.email ?? ""} aria-hidden tabIndex={-1} />
       <Field label="Current password" htmlFor="current" error={errors.current ?? null}>
         <input
           id="current"
@@ -96,6 +132,7 @@ export function PasswordForm() {
         <input
           id="next"
           type="password"
+          maxLength={me.email ? 256 : undefined}
           autoComplete="new-password"
           value={next}
           onChange={(e) => { setNext(e.target.value); setErrors({}); }}
@@ -189,7 +226,7 @@ export function PinForm() {
           {confirm ? "Confirm one-tap access" : "Allow one-tap access"}
         </Button>}
         {confirm ? <Button variant="ghost" onClick={() => setConfirm(false)}>Cancel</Button> :
-          !me.managed && (me.hasPin || oneTap) && <Button disabled={saving} onClick={() => void changeAccess(false)}>
+          !me.email && !me.managed && (me.hasPin || oneTap) && <Button disabled={saving} onClick={() => void changeAccess(false)}>
             {me.hasPin ? "Remove PIN and use password" : "Require password"}
           </Button>}
       </div>

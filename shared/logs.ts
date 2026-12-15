@@ -12,7 +12,7 @@ export const DETAIL_MAX = 2000;
 export function scrub(text: string, max = Infinity) {
   return text
     .replace(/([?&#](?:t|token|key|apikey|api_key|password|ticket|code|state)=)[^&#\s"']+/gi, "$1<redacted>")
-    .replace(/("(?:token|ticket|key|apiKey|api_key|password|code|secret)"\s*:\s*")[^"]*/gi, "$1<redacted>")
+    .replace(/("(?:token|deviceToken|ticket|key|apiKey|api_key|password|pin|proof|code|secret|email|current|next)"\s*:\s*")(?:\\.|[^"\\])*/gi, "$1<redacted>")
     .replace(/((?:x-krida-session|authorization)["':\s]+(?:Bearer\s+)?)[\w.~+/=-]+/gi, "$1<redacted>")
     .slice(0, max);
 }

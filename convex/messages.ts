@@ -13,7 +13,10 @@ const SCAN = 400;
 export const list = query({
   args: { token: v.string(), roomId: v.id("rooms") },
   handler: async (ctx, { token, roomId }) => {
-    await requireProfile(ctx, token);
+    const me = await requireProfile(ctx, token);
+    const member = await ctx.db.query("roomMembers").withIndex("by_room_profile", q =>
+      q.eq("roomId", roomId).eq("profileId", me._id)).first();
+    if (!member) return [];
     const rows = [];
     let reactions = 0;
     let scanned = 0;

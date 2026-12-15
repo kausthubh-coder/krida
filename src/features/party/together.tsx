@@ -27,14 +27,14 @@ export function StartPartySheet({
   /** Whether the party started; a failed start has already said why. */
   onStart: (inviteIds: Id<"profiles">[]) => Promise<boolean>;
 }) {
-  const { me } = useAuthed();
-  const profiles = useQuery(api.profiles.list);
+  const { token, me } = useAuthed();
+  const profiles = useQuery(api.profiles.list, { token });
   const others = (profiles ?? []).filter((p) => !p.temporary && p._id !== me._id);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (open) setPicked(new Set(others.filter(o => !o.sharedViewer && !o.managed && o.account === me.account).map(o => o._id)));
+    if (open) setPicked(new Set(others.filter(o => !o.sharedViewer && !o.managed).map(o => o._id)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, profiles?.length]);
 
@@ -117,7 +117,6 @@ export function StartPartySheet({
                 />
                 <Avatar name={o.name} hue={o.hue} size={36} />
                 <span className="min-w-0 flex-1 truncate text-subhead">{o.name}
-                  {o.account !== me.account && <span className="block truncate text-caption text-fg-muted">{o.account ?? "Krida"}</span>}
                 </span>
                 <span
                   className={cx(

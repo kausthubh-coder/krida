@@ -16,15 +16,22 @@ It is a Netflix-style app on top of Stremio-style sources:
 
 ## Accounts and profiles
 
-Either personal profile can sign a device into the account with a password or approve its QR code from a phone.
-Settings → Account adds profiles that open on those devices with a PIN or one tap. Only personal profiles can add
-profiles, approve new devices or manage the device list. Settings → PIN controls how the current profile opens.
-Libraries, viewing history, preferences and party membership still belong to each profile.
+Sign in with an email and password or approve a QR code from a phone. The device token opens the account's
+picker. Choosing a profile creates a separate session, after a PIN check if that profile has one. Settings →
+Account lets the main profile manage household profiles, devices and single-use friend invites. An invite creates
+a separate account. Friends see each other's main profile in parties and recommendations. Libraries, history,
+preferences and party membership belong to individual profiles.
 
-The original account has no `account` field. To provision a separate account, pass the same distinct `account`
-name to the internal `profiles:add` mutation for its personal profiles. This is still a private site. Everyone
-on it can see the profile directory, invite each other to parties and use the existing friend features.
-Device trust and session management stay within an account.
+The internal `accounts:migrate` mutation takes groups of `email`, `primary` (a personal profile id) and `members`
+(additional managed or shared profile ids). Run it once for the original friends together. It keeps their profile
+ids, PINs and password hashes and links the accounts as friends. Mixed-account devices lose trust. Production
+requires explicit approval. Until migration, old profiles can use “Use profile name” and remain in the legacy
+directory for installed clients. Update Samsung TVs before migrating them. Older versions use that directory.
+
+Email delivery needs `RESEND_API_KEY`, `KRIDA_MAIL_FROM` (a verified sender) and `KRIDA_APP_URL` (the trusted
+HTTPS origin) on the backend. Confirm the address in Settings → Account before using password recovery.
+Confirmation and reset links expire after 30 minutes. Changing a password preserves PINs and signs out the
+other devices. Resetting a password signs out every device.
 
 Switch profile ends the browser session and keeps the device signed in. Sign out revokes the device and its
 linked sessions. Older sessions predate device tracking, so they appear separately as Earlier sign-in.
@@ -70,7 +77,7 @@ reads the database.
 
 | Area | Files |
 | --- | --- |
-| Profiles, sessions, passwords | `convex/profiles.ts`, `convex/lib/auth.ts`, `src/features/settings/ProfileGate.tsx`, `src/data/session.tsx` |
+| Profiles, sessions, passwords | `convex/accounts.ts`, `convex/profiles.ts`, `convex/lib/auth.ts`, `src/features/settings/ProfileGate.tsx`, `src/data/session.tsx` |
 | Stream pipeline | `convex/engine.ts`, `convex/sources.ts`, `convex/lib/providers.ts`, `convex/lib/parse.ts`, `convex/http.ts` (HLS playlist proxy) |
 | Downloads: Get it for titles TorBox doesn't have, and getting Plan to watch and picks ready overnight (`docs/downloads.md`) | `convex/downloads.ts`, `convex/lib/downloads.ts`, `src/features/downloads/`, `src/features/settings/downloadsSettings.tsx` |
 | Rooms and watch parties | `convex/rooms.ts` (registered functions), `convex/lib/rooms.ts` (helpers), `convex/invites.ts`, `convex/messages.ts`, `src/features/player/Watch.tsx`, `src/features/party/*`, `src/features/player/playbackSync.ts` |

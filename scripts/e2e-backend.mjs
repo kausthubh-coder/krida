@@ -13,11 +13,9 @@ if (!site) throw new Error("Set CONVEX_SITE with CONVEX_URL: the playlist is ser
 const c = new ConvexHttpClient(url); const api = anyApi;
 const [profile] = qaProfiles([name]);
 const { check, finish } = checks();
-const p = (await c.query(api.profiles.list, {})).find((x) => x.name === profile.name);
-if (!p) throw new Error(`No profile named ${profile.name} on ${url}`);
-const bad = await c.mutation(api.profiles.signIn, { profileId: p._id, password: "wrong" });
-check("a wrong password is refused", !bad.ok && !bad.token, JSON.stringify(bad));
-const { token } = await convexSignIn(c, profile);
+const { token, _id } = await convexSignIn(c, profile);
+const bad = await c.mutation(api.profiles.signIn, { profileId: _id, password: "wrong" });
+check("a wrong password is refused", !bad.ok && !bad.token);
 let t = Date.now();
 const { options: sources } = await c.action(api.sources.listRanked, { token, type, videoId });
 console.log("sources", sources.length, "in", Date.now()-t, "ms; first:", JSON.stringify(sources[0]));

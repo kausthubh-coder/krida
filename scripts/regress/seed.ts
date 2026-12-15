@@ -6,7 +6,7 @@ type Title = { id: string; type: "movie" | "series"; name: string; year?: string
 const titles = JSON.parse(readFileSync(new URL("./titles.json", import.meta.url), "utf8")) as { movies: Title[]; shows: Title[]; anime: Title[] };
 const { movies, shows, anime } = titles;
 
-export type Profile = { name: string; password: string };
+export type Profile = { name: string; password: string; email?: string };
 
 const ref = (name: string) => makeFunctionReference<"mutation">(name);
 
@@ -14,7 +14,7 @@ const ref = (name: string) => makeFunctionReference<"mutation">(name);
  * Two QA profiles with real-sized libraries, written through the same public mutations the app uses, in a fixed order
  * so every run produces the same rows: a long Plan to watch, ratings, statuses across collections, Continue watching.
  */
-export async function seed(url: string, adminKey: string, sharedViewers = false): Promise<Profile[]> {
+export async function seed(url: string, adminKey: string, sharedViewers = false, accounts = true): Promise<Profile[]> {
   if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(url)) throw new Error(`Seeding only runs against a local backend, not ${url}`);
   const admin = new ConvexHttpClient(url);
   (admin as unknown as { setAdminAuth(key: string): void }).setAdminAuth(adminKey);
@@ -23,8 +23,10 @@ export async function seed(url: string, adminKey: string, sharedViewers = false)
   const profiles = [{ name: "Regress-QA-one", hue: 145 }, { name: "Regress-QA-two", hue: 205 }];
   const password = "regress-local-only";
   const tokens: string[] = [];
+  const groups: { email: string; primary: string; members: string[] }[] = [];
   for (const p of profiles) {
     const profileId = await admin.mutation(ref("profiles:add"), { ...p, password });
+    groups.push({ email: p.name.toLowerCase() + "@example.test", primary: profileId, members: [] });
     const session = (await client.mutation(ref("profiles:signIn"), { profileId, password })) as { token?: string };
     if (!session.token) throw new Error(`Couldn't sign in as ${p.name}`);
     tokens.push(session.token);
@@ -60,5 +62,9 @@ export async function seed(url: string, adminKey: string, sharedViewers = false)
   for (const [i, t] of movies.slice(0, 6).entries()) await rate(two, t, 5 + i);
   for (const t of shows.slice(30, 33)) await play(two, t, 300, 1500);
 
+  if (accounts && !sharedViewers) {
+    await admin.mutation(ref("accounts:migrate"), { groups });
+    return profiles.map((p, i) => ({ name: p.name, password, email: groups[i].email }));
+  }
   return profiles.map((p) => ({ name: p.name, password }));
 }

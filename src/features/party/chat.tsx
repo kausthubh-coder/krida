@@ -109,12 +109,12 @@ export function ChatBody({ room }: { room: RoomData }) {
   const { token, me } = useAuthed();
   const messages = useQuery(api.messages.list, { token, roomId: room._id });
   const send = useMutation(api.messages.send);
-  const profiles = useQuery(api.profiles.list);
+  const profiles = room.members;
   const [text, setText] = useState("");
   const [reacting, setReacting] = useState(false);
   const list = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
-  const byId = useMemo(() => new Map((profiles ?? []).map((p) => [p._id as string, p])), [profiles]);
+  const byId = useMemo(() => new Map(profiles.map((p) => [p._id as string, p])), [profiles]);
   const nameOf = (id: string) => (id === me._id ? "You" : (byId.get(id)?.name ?? "Someone"));
 
   const items = useMemo(

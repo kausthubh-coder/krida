@@ -1,4 +1,157 @@
 {
+  "accounts:confirmEmail": {
+    "kind": "mutation",
+    "args": {
+      "code": {
+        "fieldType": {
+          "type": "string"
+        },
+        "optional": false
+      }
+    }
+  },
+  "accounts:device": {
+    "kind": "query",
+    "args": {
+      "deviceToken": {
+        "fieldType": {
+          "type": "string"
+        },
+        "optional": false
+      }
+    }
+  },
+  "accounts:invitation": {
+    "kind": "query",
+    "args": {
+      "code": {
+        "fieldType": {
+          "type": "string"
+        },
+        "optional": false
+      }
+    }
+  },
+  "accounts:invite": {
+    "kind": "mutation",
+    "args": {
+      "token": {
+        "fieldType": {
+          "type": "string"
+        },
+        "optional": false
+      }
+    }
+  },
+  "accounts:join": {
+    "kind": "mutation",
+    "args": {
+      "code": {
+        "fieldType": {
+          "type": "string"
+        },
+        "optional": false
+      },
+      "name": {
+        "fieldType": {
+          "type": "string"
+        },
+        "optional": false
+      },
+      "email": {
+        "fieldType": {
+          "type": "string"
+        },
+        "optional": false
+      },
+      "password": {
+        "fieldType": {
+          "type": "string"
+        },
+        "optional": false
+      },
+      "label": {
+        "fieldType": {
+          "type": "string"
+        },
+        "optional": false
+      }
+    }
+  },
+  "accounts:login": {
+    "kind": "mutation",
+    "args": {
+      "email": {
+        "fieldType": {
+          "type": "string"
+        },
+        "optional": false
+      },
+      "password": {
+        "fieldType": {
+          "type": "string"
+        },
+        "optional": false
+      },
+      "label": {
+        "fieldType": {
+          "type": "string"
+        },
+        "optional": false
+      }
+    }
+  },
+  "accounts:requestEmail": {
+    "kind": "mutation",
+    "args": {
+      "token": {
+        "fieldType": {
+          "type": "string"
+        },
+        "optional": false
+      },
+      "email": {
+        "fieldType": {
+          "type": "string"
+        },
+        "optional": false
+      },
+      "password": {
+        "fieldType": {
+          "type": "string"
+        },
+        "optional": false
+      }
+    }
+  },
+  "accounts:requestReset": {
+    "kind": "mutation",
+    "args": {
+      "email": {
+        "fieldType": {
+          "type": "string"
+        },
+        "optional": false
+      }
+    }
+  },
+  "accounts:reset": {
+    "kind": "mutation",
+    "args": {
+      "code": {
+        "fieldType": {
+          "type": "string"
+        },
+        "optional": false
+      },
+      "password": {
+        "fieldType": {
+          "type": "string"
+        },
+        "optional": false
+      }
+    }
+  },
   "catalogs:friends": {
     "kind": "query",
     "args": {
@@ -1172,7 +1325,20 @@
   },
   "profiles:beginDeviceLogin": {
     "kind": "mutation",
-    "args": {}
+    "args": {
+      "desktop": {
+        "fieldType": {
+          "type": "boolean"
+        },
+        "optional": true
+      },
+      "accountOnly": {
+        "fieldType": {
+          "type": "boolean"
+        },
+        "optional": true
+      }
+    }
   },
   "profiles:beginTvLogin": {
     "kind": "mutation",
@@ -1272,6 +1438,10 @@
       }
     }
   },
+  "profiles:hasLegacyProfiles": {
+    "kind": "query",
+    "args": {}
+  },
   "profiles:inviteTemporary": {
     "kind": "mutation",
     "args": {
@@ -1307,9 +1477,95 @@
       }
     }
   },
+  "profiles:legacyLogin": {
+    "kind": "mutation",
+    "args": {
+      "name": {
+        "fieldType": {
+          "type": "string"
+        },
+        "optional": false
+      },
+      "password": {
+        "fieldType": {
+          "type": "string"
+        },
+        "optional": false
+      },
+      "label": {
+        "fieldType": {
+          "type": "string"
+        },
+        "optional": false
+      }
+    }
+  },
   "profiles:list": {
     "kind": "query",
-    "args": {}
+    "args": {
+      "token": {
+        "fieldType": {
+          "type": "string"
+        },
+        "optional": true
+      },
+      "deviceToken": {
+        "fieldType": {
+          "type": "string"
+        },
+        "optional": true
+      }
+    }
+  },
+  "profiles:manage": {
+    "kind": "mutation",
+    "args": {
+      "token": {
+        "fieldType": {
+          "type": "string"
+        },
+        "optional": false
+      },
+      "profileId": {
+        "fieldType": {
+          "type": "id",
+          "tableName": "profiles"
+        },
+        "optional": false
+      },
+      "name": {
+        "fieldType": {
+          "type": "string"
+        },
+        "optional": false
+      },
+      "hue": {
+        "fieldType": {
+          "type": "number"
+        },
+        "optional": false
+      },
+      "pin": {
+        "fieldType": {
+          "type": "union",
+          "value": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "optional": true
+      },
+      "remove": {
+        "fieldType": {
+          "type": "boolean"
+        },
+        "optional": true
+      }
+    }
   },
   "profiles:me": {
     "kind": "query",

@@ -1,3 +1,4 @@
+import { canContact, circle, invitedTo } from "./lib/accounts";
 import { ConvexError, v } from "convex/values";
 import { internalQuery, query } from "./_generated/server";
 import { internalMutation, mutation } from "./functions";
@@ -79,8 +80,10 @@ export const createParty = mutation({
     await event(ctx, roomId, profile._id, "started the party");
     if (media) await startJob(ctx, (await ctx.db.get(roomId))!, { startAt, by: profile._id });
     const now = Date.now();
+    const allowed = new Set(inviteIds.length ? (await circle(ctx, profile)).map(p => p._id) : []);
     for (const toId of new Set(inviteIds)) {
       if (toId === profile._id) continue;
+      if (!allowed.has(toId)) throw new ConvexError({ code: "FORBIDDEN", message: "Invite a friend or someone on your account." });
       await ctx.db.insert("invites", { roomId, fromId: profile._id, toId, status: "pending", createdAt: now });
     }
     return roomId;
@@ -97,6 +100,8 @@ export const get = query({
       .query("roomMembers")
       .withIndex("by_room", (q) => q.eq("roomId", roomId))
       .collect();
+    if (room.hostId !== me._id && !memberRows.some(m => m.profileId === me._id) && !await canContact(ctx, me, room.hostId)
+      && !await invitedTo(ctx, roomId, me._id)) return null;
     const members = [];
     for (const m of memberRows) {
       if (m.left) continue;
@@ -186,6 +191,8 @@ export const join = mutation({
       .query("roomMembers")
       .withIndex("by_room_profile", (q) => q.eq("roomId", roomId).eq("profileId", profile._id))
       .first();
+    if (!existing && room.hostId !== profile._id && !await canContact(ctx, profile, room.hostId) && !await invitedTo(ctx, roomId, profile._id))
+      throw new ConvexError({ code: "FORBIDDEN", message: "This party is for friends." });
     const isNew = !existing || existing.left;
     await upsertMember(ctx, roomId, profile._id);
     // Someone dropping into a solo room turns it into a party, until the host is alone in it again.
@@ -832,8 +839,10 @@ export const live = query({
       .withIndex("by_open", (q) => q.eq("closedAt", undefined).gt("lastActiveAt", since))
       .order("desc")
       .take(20);
+    const visible = new Set((await circle(ctx, me)).map(p => p._id));
     const out = [];
     for (const room of rooms) {
+      if (!visible.has(room.hostId)) continue;
       const members = await ctx.db
         .query("roomMembers")
         .withIndex("by_room", (q) => q.eq("roomId", room._id))
@@ -844,7 +853,7 @@ export const live = query({
       for (const m of present) {
         const p = await ctx.db.get(m.profileId);
         // In private mode only a party shows: one you start is meant to be joined.
-        if (p && (room.kind === "party" || !p.prefs.private)) others.push({ ...publicProfile(p), lastSeenAt: m.lastSeenAt });
+        if (p && visible.has(p._id) && (room.kind === "party" || !p.prefs.private)) others.push({ ...publicProfile(p), lastSeenAt: m.lastSeenAt });
       }
       if (others.length === 0) continue;
       out.push({

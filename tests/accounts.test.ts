@@ -132,3 +132,104 @@ test("a party can include profiles from this account and another, with their own
   const room = await t.query(api.rooms.get, { roomId, token });
   expect(room?.members.map(m => m.name).sort()).toEqual(["Family", "Friend-QA", "Home-QA"]);
 });
+
+const credentials = { email: "one@example.test", password: "existing-password", label: "Test browser" };
+afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
+
+async function migratedAccounts() {
+  const t = convexTest(schema, modules);
+  const first = await t.mutation(internal.profiles.add, { name: "Owner", hue: 145, password: credentials.password });
+  const second = await t.mutation(internal.profiles.add, { name: "Friend", hue: 205, password: "other-password" });
+  const session = await t.mutation(api.profiles.signIn, { profileId: first, password: credentials.password });
+  if (!session.ok) throw new Error(session.message);
+  const token = session.token;
+  const family = await t.mutation(api.profiles.addProfile, { token, name: "Family", pin: "1234" });
+  const groups = [
+    { email: " One@Example.test ", primary: first, members: [family] },
+    { email: "two@example.test", primary: second, members: [] },
+  ];
+  const [id] = await t.mutation(internal.accounts.migrate, { groups });
+  return { t, id, token, first, second, family, previous: session.deviceToken, groups };
+}
+
+test("migration keeps sessions and PINs, with no public directory or cross-account access", async () => {
+  const { t, token, first, family, second, previous, groups } = await migratedAccounts();
+  expect((await t.query(api.profiles.me, { token }))?._id).toBe(first);
+  expect(await t.query(api.profiles.list, {})).toEqual([]);
+  expect(await t.query(api.accounts.device, { deviceToken: previous })).toEqual({ email: credentials.email, primary: first });
+  const device = (await t.mutation(api.accounts.login, credentials))!;
+  expect((await t.query(api.profiles.list, device)).map(p => p.name)).toEqual(["Owner", "Family"]);
+  expect((await t.query(api.profiles.list, { token })).map(p => p.name)).toEqual(["Owner", "Friend", "Family"]);
+  expect((await t.mutation(api.profiles.signInWithPin, { ...device, profileId: family, pin: "1234" })).ok).toBe(true);
+  await expect(t.mutation(api.profiles.signIn, { ...device, profileId: second, password: "" })).rejects.toThrow(/personal profile/);
+  await expect(t.mutation(api.profiles.manage, { token, profileId: second, name: "X", hue: 1 })).rejects.toThrow(/can’t edit/);
+  await expect(t.mutation(api.profiles.manage, { token, profileId: first, name: "X", hue: 1, remove: true })).rejects.toThrow(/Keep the main/);
+  await expect(t.mutation(internal.accounts.migrate, { groups })).rejects.toThrow(/already in use/);
+  vi.stubEnv("CONVEX_CLOUD_URL", "https://marvelous-hare-564.convex.cloud");
+  await expect(t.mutation(internal.accounts.migrate, { groups })).rejects.toThrow(/production/);
+});
+
+test("password lockout is shared across sign-in forms and expires", async () => {
+  const { t, first } = await migratedAccounts();
+  for (let i = 0; i < 5; i++)
+    expect(await t.mutation(api.accounts.login, { ...credentials, password: "wrong" })).toBeNull();
+  expect(await t.mutation(api.accounts.login, credentials)).toBeNull();
+  expect((await t.mutation(api.profiles.signIn, { profileId: first, password: credentials.password })).ok).toBe(false);
+  vi.setSystemTime(Date.now() + 300_001);
+  expect((await t.mutation(api.accounts.login, credentials))?.deviceToken).toMatch(/^[a-f0-9]{64}$/);
+});
+
+test("a one-use invite only connects the two friends, never their households or friends of friends", async () => {
+  const { t, token, first, second, family } = await migratedAccounts();
+  const code = await t.mutation(api.accounts.invite, { token });
+  const args = { ...credentials, email: "new@example.test", name: "New", code };
+  const device = await t.mutation(api.accounts.join, args);
+  await expect(t.mutation(api.accounts.join, args)).rejects.toThrow(/already used/);
+  const [p] = await t.query(api.profiles.list, device);
+  const opened = await t.mutation(api.profiles.signIn, { profileId: p._id, ...device, password: "" });
+  if (!opened.ok) throw new Error(opened.message);
+  const auth = { token: opened.token };
+  expect((await t.query(api.profiles.list, auth)).map(p => p.name)).toEqual(["New", "Owner"]);
+  for (const id of [second, family])
+    await expect(t.mutation(api.rooms.createParty, { ...auth, inviteIds: [id] })).rejects.toThrow(/Invite a friend/);
+  const roomId = await t.mutation(api.rooms.createParty, { ...auth, inviteIds: [first] });
+  expect((await t.query(api.invites.mine, { token })).map(i => i.roomId)).toEqual([roomId]);
+  const next = await t.mutation(api.accounts.invite, { token });
+  vi.setSystemTime(Date.now() + 7 * 86400_000);
+  expect(await t.query(api.accounts.invitation, { code: next })).toBeNull();
+});
+
+test("recovery only mails verified addresses and invalidates all sessions, devices and used links", async () => {
+  const { t, token, previous } = await migratedAccounts();
+  vi.stubEnv("RESEND_API_KEY", "test-only");
+  vi.stubEnv("KRIDA_MAIL_FROM", "test@example.test");
+  vi.stubEnv("KRIDA_APP_URL", "https://example.test");
+  const mail: { text: string; to: string[] }[] = [];
+  vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
+    mail.push(JSON.parse(String(init.body)));
+    return new Response("{}");
+  });
+  const email = "new-email@example.test";
+  await t.mutation(api.accounts.requestReset, { email: credentials.email });
+  await t.finishAllScheduledFunctions(vi.runAllTimers);
+  expect(mail).toEqual([]);
+  expect(await t.mutation(api.accounts.requestEmail, { token, email, password: credentials.password })).toBe(true);
+  await t.finishAllScheduledFunctions(vi.runAllTimers);
+  expect(mail[0].to).toEqual([email]);
+  const code = mail[0].text.split("#code=")[1];
+  await t.mutation(api.accounts.confirmEmail, { code });
+  await expect(t.mutation(api.accounts.confirmEmail, { code })).rejects.toThrow(/expired/);
+  // A confirmation must not consume the reset cooldown. Repeated resets still send only once.
+  await t.mutation(api.accounts.requestReset, { email });
+  await t.mutation(api.accounts.requestReset, { email });
+  await t.finishAllScheduledFunctions(vi.runAllTimers);
+  expect(mail).toHaveLength(2);
+  expect(mail[1].to).toEqual([email]);
+  const reset = { code: mail[1].text.split("#code=")[1], password: "updated-password" };
+  await t.mutation(api.accounts.reset, reset);
+  await expect(t.mutation(api.accounts.reset, reset)).rejects.toThrow(/expired/);
+  expect(await t.query(api.profiles.me, { token })).toBeNull();
+  expect(await t.query(api.accounts.device, { deviceToken: previous })).toBeNull();
+  expect(await t.mutation(api.accounts.login, { ...credentials, email })).toBeNull();
+  expect((await t.mutation(api.accounts.login, { ...credentials, email, password: reset.password }))?.deviceToken).toMatch(/^[a-f0-9]{64}$/);
+});

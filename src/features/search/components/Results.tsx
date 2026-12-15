@@ -279,7 +279,7 @@ function TopResult({ item }: { item: Result }) {
   const meta = useAsync(`meta:${item.type}:${item.id}`, () => getMeta(item.type, item.id));
   const progress = useQuery(api.progress.forTitle, { token, imdbId: item.id });
   const simkl = useQuery(api.simkl.forTitle, { token, id: item.id });
-  const profiles = useQuery(api.profiles.list);
+  const profiles = useQuery(api.profiles.list, { token });
   const party = useParty();
   const startTitle = useStartTitle();
   const [busy, setBusy] = useState<"play" | "party" | null>(null);

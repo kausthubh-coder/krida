@@ -23,7 +23,7 @@ import { GuestLinkButton, GuestLinkSheet } from "./TemporaryProfile";
  */
 export function Invites({ room }: { room: RoomData }) {
   const { token, me } = useAuthed();
-  const profiles = useQuery(api.profiles.list);
+  const profiles = useQuery(api.profiles.list, { token });
   const invites = useQuery(api.invites.forRoom, { token, roomId: room._id });
   const send = useMutation(api.invites.send);
   const now = useServerNow(1000);
@@ -64,7 +64,7 @@ export function Invites({ room }: { room: RoomData }) {
               {p.name}
             </span>
             <span className="block truncate text-caption text-fg-faint tabular-nums">
-              {p.account !== me.account && (p.account ?? "Krida") + " · "}{status}
+              {status}
             </span>
           </span>
           <Button

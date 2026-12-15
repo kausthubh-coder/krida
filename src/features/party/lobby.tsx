@@ -2,7 +2,6 @@
 import type { ReactNode } from "react";
 import { Link, useNavigate } from "react-router";
 import { useMutation } from "convex/react";
-import { useQuery } from "convex-helpers/react/cache/hooks";
 import { toast } from "../../ui/toast";
 import {
   ListNumbersIcon,
@@ -135,14 +134,14 @@ function Table({ room, online }: { room: RoomData; online: Member[] }) {
 
 function SuggestionRow({ room, item, index, here }: { room: RoomData; item: Suggestion; index: number; here: Member[] }) {
   const { token, me } = useAuthed();
-  const profiles = useQuery(api.profiles.list);
+  const profiles = room.members;
   const vote = useMutation(api.rooms.vote);
   const play = useMutation(api.rooms.playSuggestion);
   const cancel = useMutation(api.rooms.cancelStart);
   const remove = useMutation(api.rooms.removeSuggestion);
   const restore = useMutation(api.rooms.restoreSuggestion);
   const now = useServerNow(250);
-  const name = (id: string) => profiles?.find((p) => p._id === id)?.name ?? "Someone";
+  const name = (id: string) => profiles.find((p) => p._id === id)?.name ?? "Someone";
 
   const m = item.media;
   const starting = room.starting?.suggestionId === item.id ? room.starting : undefined;
@@ -245,11 +244,11 @@ function SuggestionRow({ room, item, index, here }: { room: RoomData; item: Sugg
 
 export function NextRow({ room, upNext, onEpisodes }: { room: RoomData; upNext: UpNext; onEpisodes?: () => void }) {
   const { token, me } = useAuthed();
-  const profiles = useQuery(api.profiles.list);
+  const profiles = room.members;
   const setStopAfter = useMutation(api.rooms.setStopAfter);
   const clearNext = useMutation(api.rooms.clearNext);
   // Always mid-sentence: "lined up by you", "you turned this on".
-  const name = (id: string) => (id === me._id ? "you" : (profiles?.find((p) => p._id === id)?.name ?? "Someone"));
+  const name = (id: string) => (id === me._id ? "you" : (profiles.find((p) => p._id === id)?.name ?? "Someone"));
   const isSeries = room.media?.type === "series";
   // Quiet actions: what's next leads, these only adjust it.
   const episodes = onEpisodes && (

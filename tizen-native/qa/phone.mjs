@@ -15,7 +15,8 @@ const [owner, other] = qaProfiles([undefined, undefined]);
 const browser = await launchBrowser();
 try {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
-  if (process.argv.includes("--device")) await signIn(page, decoded, other);
+  if (process.argv.includes("--account")) await signIn(page, decoded, owner);
+  else if (process.argv.includes("--device")) await signIn(page, decoded, other);
   else {
     await signIn(page, decoded, other);
     await page.getByRole("button", { name: "Switch profile" }).click();

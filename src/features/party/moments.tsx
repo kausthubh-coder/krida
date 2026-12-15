@@ -64,7 +64,7 @@ export function ArrivalBanner({ name, className }: { name: string | null; classN
 export function useEventToasts(room: RoomData, panelOpen: boolean) {
   const { token, me } = useAuthed();
   const messages = useQuery(api.messages.list, { token, roomId: room._id });
-  const profiles = useQuery(api.profiles.list);
+  const profiles = room.members;
   // On the server's clock, as createdAt is: on a slow device clock, what happened before would replay.
   const since = useRef(serverNow());
   const shown = useRef(new Set<string>());
@@ -73,7 +73,7 @@ export function useEventToasts(room: RoomData, panelOpen: boolean) {
       if (m.kind !== "event" || m.profileId === me._id || m.createdAt < since.current || shown.current.has(m._id)) continue;
       shown.current.add(m._id);
       if (panelOpen || !/^(suggested|is in for|lined up|left|went back)/.test(m.body)) continue;
-      const name = profiles?.find((p) => p._id === m.profileId)?.name ?? "Someone";
+      const name = profiles.find((p) => p._id === m.profileId)?.name ?? "Someone";
       toast(`${name} ${m.body}`);
     }
   }, [messages, profiles, me._id, panelOpen]);

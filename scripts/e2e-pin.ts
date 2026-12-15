@@ -35,6 +35,12 @@ try {
 
   // 1. The picker, focus on the avatar.
   await page.goto(base, { waitUntil: "domcontentloaded", timeout: 180_000 });
+  const email = page.getByLabel("Email", { exact: true });
+  await email.fill(profile.email!, { timeout: 60_000 });
+  await page.keyboard.press("Tab");
+  check("the password field takes focus", (await focused()).id === "password");
+  await page.keyboard.type(profile.password);
+  await page.keyboard.press("Enter");
   await gate.waitFor({ timeout: 60_000 });
   check("Tab focuses a profile", await walk("Tab", (f) => f.label === profile.name), JSON.stringify(await focused()));
   const ring = await page.evaluate(() => {
@@ -47,10 +53,6 @@ try {
   await page.screenshot({ path: `${out}/gate-focus.png` });
 
   // 2. The password once: the browser keeps a device token.
-  await page.keyboard.press("Enter");
-  await page.getByRole("textbox", { name: "Password" }).waitFor();
-  check("the password field takes focus", (await focused()).id === "password");
-  await page.keyboard.type(profile.password);
   await page.keyboard.press("Enter");
   await page.getByRole("link", { name: "Krida home" }).first().waitFor({ timeout: 60_000 });
   const device = await page.evaluate(() => localStorage.getItem("krida.device"));
@@ -120,12 +122,11 @@ try {
   // 7. Sign out, then replay the old device token. The gate checks trust before offering a PIN.
   await page.goto(`${base}/settings`);
   await page.getByRole("button", { name: "Sign out" }).click();
-  await gate.waitFor();
+  await email.waitFor();
   check("signing out clears the device token", (await page.evaluate(() => localStorage.getItem("krida.device"))) === null);
   await page.evaluate(token => localStorage.setItem("krida.device", token!), device);
   await page.goto(base);
-  await page.getByRole("button", { name: profile.name, exact: true }).click();
-  await page.getByRole("textbox", { name: "Password" }).waitFor();
+  await email.waitFor();
   check("a revoked device gets no PIN pad", await pad.count() === 0);
   check("and the browser forgets it", (await page.evaluate(() => localStorage.getItem("krida.device"))) === null);
 

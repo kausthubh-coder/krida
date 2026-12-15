@@ -364,8 +364,8 @@ async Task TypeCredentials()
     var who = session["profiles"][0];
     Check(app.Page == Screen.SignIn && Has("Sign in to Krida") && !Shows("Who’s watching?"), "sign in before profiles");
     await Press("OK");
-    Check(Has("Enter your name"), "manual sign-in starts with a name");
-    foreach (char c in ((string)who["name"]).ToLowerInvariant()) await app.Key(c.ToString());
+    Check(Has("Enter your email"), "manual sign-in starts with the account email");
+    foreach (char c in ((string)(who["email"] ?? who["name"])).ToLowerInvariant()) await app.Key(c.ToString());
     Snapshot("login-name");
     await Press("OK");
     Check(Has("Enter your password"), "Next asks for a password");
@@ -376,6 +376,32 @@ async Task TypeCredentials()
 
 // ---- First launch: nothing saved on this TV yet.
 await app.Load();
+if (args.Contains("--accounts"))
+{
+    var account = session["profiles"][0];
+    var friend = session["profiles"][1];
+    Check(!Has((string)account["name"]) && !Has((string)friend["name"]), "new TV hides names");
+    await app.PairReady;
+    if (args.Contains("--pair"))
+    {
+        Snapshot("pair");
+        using var phone = Process.Start("node", "tizen-native/qa/phone.mjs --account");
+        await phone.WaitForExitAsync();
+        Check(phone.ExitCode == 0, "phone approves the account");
+        for (int i = 0; i < 20 && app.Page == Screen.SignIn; i++) { await app.Tick(); await Task.Delay(250); }
+    }
+    else
+    {
+        await TypeCredentials();
+        await Press("OK");
+    }
+    Check(app.Page == Screen.Profiles && api.Token == null && app.Device != null, "account login stops at the picker");
+    Check(Has((string)account["name"]) && !Has((string)friend["name"]), "only this household appears");
+    await Press("OK");
+    Check(api.Token != null && app.Page == Screen.Browse, "choosing a profile opens Home");
+    await app.CatalogReady;
+    return;
+}
 var profiles = (JArray)await api.Call("profiles:list");
 Check(profiles.Count == 4 && profiles.Count(p => p["sharedViewer"] != null) == 2, "four profiles");
 Check(app.Page == Screen.SignIn && profiles.All(p => !Has((string)p["name"])), "no profiles on a new TV");
@@ -387,7 +413,7 @@ var pairing = args.Contains("--pair");
 await app.PairReady;
 var abandoned = app.Draw().Single(l => l.Kind == "frame");
 await Press("OK");
-Check(!File.Exists(abandoned.Value) && Has("Enter your name"), "manual login discards pairing");
+Check(!File.Exists(abandoned.Value) && Has("Enter your email"), "manual login discards pairing");
 await Press("Back");
 Check(app.Page == Screen.SignIn, "Back from name entry returns to sign-in");
 await app.PairReady;
@@ -425,7 +451,7 @@ Check(Has("Enter your password") && Has("ab"), "remote keys enter the name");
 await Press("Down", "OK", "Up", "OK");
 Check(Has("Check your name and password") && app.Device == null, "unknown names stay signed out");
 await Press("Back");
-Check(Has("Enter your name") && Has("ab"), "Back from password restores the name");
+Check(Has("Enter your email") && Has("ab"), "Back from password restores the name");
 await Press("Back");
 await TypeCredentials();
 await Press("OK");

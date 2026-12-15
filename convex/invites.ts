@@ -1,3 +1,4 @@
+import { canContact } from "./lib/accounts";
 import { ConvexError, v } from "convex/values";
 import { query } from "./_generated/server";
 import { mutation } from "./functions";
@@ -15,6 +16,7 @@ export const send = mutation({
     const room = await ctx.db.get(roomId);
     if (!room || room.closedAt) throw new ConvexError({ code: "NOT_FOUND", message: "This room has ended" });
     await requireMember(ctx, roomId, me._id);
+    if (!await canContact(ctx, me, toId)) throw new ConvexError({ code: "FORBIDDEN", message: "Invite a friend or someone on your account." });
     // One live invite per person: a newer one replaces older ones from me, and anyone's to this room.
     const pending = await ctx.db
       .query("invites")
@@ -63,7 +65,10 @@ export const mine = query({
 export const forRoom = query({
   args: { token: v.string(), roomId: v.id("rooms") },
   handler: async (ctx, { token, roomId }) => {
-    await requireProfile(ctx, token);
+    const me = await requireProfile(ctx, token);
+    const member = await ctx.db.query("roomMembers").withIndex("by_room_profile", q =>
+      q.eq("roomId", roomId).eq("profileId", me._id)).first();
+    if (!member) return [];
     const invites = await ctx.db
       .query("invites")
       .withIndex("by_room", (q) => q.eq("roomId", roomId))
@@ -105,6 +110,7 @@ export const knock = mutation({
     const room = await ctx.db.get(roomId);
     if (!room || room.closedAt) throw new ConvexError({ code: "NOT_FOUND", message: "They’ve stopped watching" });
     if (room.hostId === me._id) throw new ConvexError({ code: "INVALID", message: "You're already here" });
+    if (!await canContact(ctx, me, room.hostId)) throw new ConvexError({ code: "FORBIDDEN", message: "This party is for friends." });
     const mine = await ctx.db
       .query("invites")
       .withIndex("by_room", (q) => q.eq("roomId", roomId))

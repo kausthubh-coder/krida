@@ -18,7 +18,7 @@ What setup keeps in `.krida.local/` (ignored by git): `worktree.json` (ports, QA
 ## Running it
 
 - `npm run dev` starts Vite and `convex dev` against this checkout's backend. Backend edits push there on save, and `convex/_generated` updates as usual.
-- Sign in as `Worktree-QA-one` or `Worktree-QA-two`. The password is in `.krida.local/worktree.json`. The e2e scripts take them: `KRIDA_QA_PASSWORD=<password> node scripts/e2e-light.mjs http://localhost:<port> Worktree-QA-one`.
+- Choose `Use profile name` for `Worktree-QA-one` or `Worktree-QA-two`. Use `npm run qa -- up` to test email sign-in with migrated accounts. The password is in `.krida.local/worktree.json`. The e2e scripts take them: `KRIDA_QA_PASSWORD=<password> node scripts/e2e-light.mjs http://localhost:<port> Worktree-QA-one`.
 - The backend from the CLI: `node scripts/dev.mjs convex run profiles:list`, `… convex data <table>`, `… convex env set NAME value`.
 - Stop: `node scripts/dev.mjs stop`.
 - The local backend has none of the provider keys (TorBox, AIOStreams, Simkl), so playback and Simkl sync fail there. For those, `npm run dev -- --shared` runs the app against `bold-stingray-467` from `.env.local` and pushes nothing. Plain `npx convex dev` pushes this branch's functions to the shared dev and replaces what other branches pushed. Run it only when I ask.

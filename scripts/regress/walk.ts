@@ -314,6 +314,19 @@ async function signIn(page: Page, base: string, profile: Profile, capture?: (ste
   // The first load of a fresh checkout waits for Vite to bundle dependencies.
   await page.goto(base, { waitUntil: "domcontentloaded", timeout: 180_000 });
   const button = page.getByRole("button", { name: profile.name, exact: true });
+  if (profile.email) {
+    const email = page.getByLabel("Email", { exact: true });
+    await email.waitFor({ timeout: 60_000 });
+    await capture?.("gate");
+    await email.fill(profile.email);
+    await page.getByLabel("Password", { exact: true }).fill(profile.password);
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await button.waitFor();
+    await capture?.("gate-password");
+    await button.click();
+    await button.waitFor({ state: "detached" });
+    return;
+  }
   await button.waitFor({ timeout: 60_000 });
   await capture?.("gate");
   await button.click();

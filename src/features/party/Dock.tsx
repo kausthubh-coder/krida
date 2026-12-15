@@ -127,8 +127,8 @@ function useOnline(room: RoomData) {
 
 /** Who you could watch with. A party begins when you invite one of them, and they join from the invite. */
 function PartyOffer({ onClose, onInviteGuest }: { onClose: () => void; onInviteGuest: () => void }) {
-  const { me } = useAuthed();
-  const profiles = useQuery(api.profiles.list);
+  const { token, me } = useAuthed();
+  const profiles = useQuery(api.profiles.list, { token });
   const others = (profiles ?? []).filter((p) => !p.temporary && p._id !== me._id);
   const start = useStartParty();
   const [busy, setBusy] = useState<string | null>(null);
@@ -155,7 +155,6 @@ function PartyOffer({ onClose, onInviteGuest }: { onClose: () => void; onInviteG
               <Avatar name={p.name} hue={p.hue} size={32} />
               <span className="min-w-0 flex-1 truncate text-body font-medium" title={p.name}>
                 {p.name}
-                {p.account !== me.account && <span className="block truncate text-caption text-fg-muted">{p.account ?? "Krida"}</span>}
               </span>
               <Button
                 variant="primary"

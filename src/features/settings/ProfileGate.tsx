@@ -1,8 +1,10 @@
+import { useLocation, useNavigate } from "react-router";
+import { AccountAccess } from "./AccountAccess";
 import { useEffect, useRef, useState } from "react";
 import { useMutation } from "convex/react";
 import { useQuery } from "convex-helpers/react/cache/hooks";
 import { ConvexError } from "convex/values";
-import { ArrowRightIcon, ArrowLeftIcon, BackspaceIcon, UserIcon, QrCodeIcon, LockSimpleIcon } from "@phosphor-icons/react";
+import { ArrowRightIcon, ArrowLeftIcon, BackspaceIcon, UserIcon, PencilSimpleIcon, LockSimpleIcon } from "@phosphor-icons/react";
 import { QRCodeSVG } from "qrcode.react";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
@@ -13,24 +15,29 @@ import { Wordmark } from "../../ui/wordmark";
 import { isPreviewBuild, onProduction, switchBackend } from "../../data/backend";
 
 export function ProfileGate() {
-  const device = deviceToken();
-  const account = useQuery(api.profiles.trustedAccount, device ? { deviceToken: device } : "skip");
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
+  const link = ["/invite", "/verify", "/reset"].includes(pathname);
+  const [device, setDevice] = useState(deviceToken);
+  const [phone, setPhone] = useState(false);
+  const account = useQuery(api.accounts.device, device && !link ? { deviceToken: device } : "skip");
   const trusted = account ? device : null;
-  const list = useQuery(api.profiles.list);
-  const profiles = device && account === undefined ? undefined :
-    list?.filter((p) => !p.temporary && (trusted ? p.account === account?.name : !p.sharedViewer && !p.managed));
+  const profiles = useQuery(api.profiles.list, trusted ? { deviceToken: trusted } : "skip");
   const forget = useMutation(api.profiles.forgetDevice);
+  function saveDevice(value: string | null) {
+    rememberDevice(value);
+    setDevice(value);
+    setPhone(false);
+  }
   useEffect(() => {
-    if (device && account === null) {
-      rememberDevice(null);
-    }
+    if (device && account === null) rememberDevice(null);
   }, [device, account]);
   const signIn = useMutation(api.profiles.signIn);
   const { setToken } = useSession();
   const [notice, setNotice] = useState("");
   const busy = useRef(false);
   const openShared = async (profileId: Id<"profiles">) => {
-    if (!trusted) return setNotice("Use a personal profile and password once to enable one-tap access on this device.");
+    if (!trusted) return;
     busy.current = true;
     setNotice("Opening…");
     try {
@@ -38,7 +45,7 @@ export function ProfileGate() {
       if (result.ok) setToken(result.token);
       else setNotice(result.message);
     } catch (err) {
-      if (err instanceof ConvexError && err.data.code === "UNTRUSTED") rememberDevice(null);
+      if (err instanceof ConvexError && err.data.code === "UNTRUSTED") saveDevice(null);
       setNotice(err instanceof ConvexError ? err.data.message : "Couldn’t open this profile. Try again.");
     } finally {
       busy.current = false;
@@ -56,20 +63,26 @@ export function ProfileGate() {
   };
 
   return (
-    <main className="relative grid min-h-dvh place-items-center overflow-hidden px-6 py-16">
+    <main className="relative grid min-h-dvh place-items-center overflow-x-clip px-5 py-[max(2rem,var(--inset-top))]">
       <Glow hue={profile?.hue} />
-      <div className={cx("relative flex w-full min-w-0 flex-col items-center gap-12", profile ? "max-w-md" : "max-w-3xl")}>
+      <div className={cx("relative flex w-full min-w-0 flex-col items-center gap-8 sm:gap-10", profile ? "max-w-md" : "max-w-3xl")}>
         <Wordmark className="text-display" />
-        {profiles === undefined ? (
+        {link || !device || account === null ? (
+          phone && !link ? <PhoneSignIn back={() => setPhone(false)} onDevice={saveDevice} /> :
+            <AccountAccess key={pathname} onDevice={saveDevice} onPhone={() => setPhone(true)} />
+        ) : profiles === undefined ? (
           <Spinner className="text-fg-faint" />
         ) : profile && profile.hasPin && !passwordInstead && trusted ? (
           <PinStep key={profile._id} profile={profile} onBack={() => pick(null)} onPassword={(notice) => setPasswordInstead({ notice })} />
         ) : profile ? (
           <PasswordStep key={profile._id} profile={profile} notice={passwordInstead?.notice} onBack={() => pick(null)} />
         ) : (
-          <div className="flex flex-col items-center gap-8">
-            <h1 className="text-title font-medium text-fg-muted">Who’s watching?</h1>
-            <ul className="flex flex-wrap justify-center gap-4 sm:gap-8">
+          <div className="flex w-full flex-col items-center gap-8">
+            <div className="max-w-full text-center">
+              <h1 className="text-display font-semibold">Who’s watching?</h1>
+              {account?.email && <p className="ph-no-capture mt-2 truncate text-body text-fg-muted">{account.email}</p>}
+            </div>
+            <ul className="flex flex-wrap justify-center gap-x-2 gap-y-4 sm:gap-8">
               {profiles.map((p, i) => (
                 <li key={p._id} className="rise-in" style={{ ["--i" as string]: i }}>
                   {/* Use an outline because the avatar's inline shadow hides a ring. */}
@@ -79,7 +92,7 @@ export function ProfileGate() {
                       if (trusted && !p.hasPin && (p.sharedViewer || p.managed || p.oneTap)) void openShared(p._id);
                       else pick(p._id);
                     }}
-                    className="group press flex flex-col items-center gap-3 rounded-sheet p-2 focus-visible:shadow-none focus-visible:outline-none"
+                    className="group press flex w-32 flex-col items-center gap-3 rounded-sheet p-2 focus-visible:shadow-none focus-visible:outline-none"
                   >
                     {p.sharedViewer === "guest" ? (
                       <span className="grid size-28 place-items-center rounded-full bg-raised"><UserIcon size="1em" /></span>
@@ -95,19 +108,29 @@ export function ProfileGate() {
                     <span className="max-w-32 truncate text-subhead text-fg-muted group-hover:text-fg group-focus-visible:text-fg">
                       {trusted && p.hasPin && <LockSimpleIcon aria-hidden className="mr-1 inline" />}{p.name}
                     </span>
-                    {!trusted && p.account && <span className="max-w-32 truncate text-caption text-fg-faint">{p.account}</span>}
                   </button>
                 </li>
               ))}
             </ul>
-            {trusted && <Button variant="ghost" onClick={async () => {
-              try { await forget({ deviceToken: trusted }); }
-              catch { setNotice("Couldn’t sign out. Try again."); }
-            }}>Sign out of {account?.name ?? "Krida"}</Button>}
+            <div className="flex flex-wrap justify-center gap-2">
+              {account?.primary && <Button icon={<PencilSimpleIcon />} onClick={() => {
+                if (busy.current) return;
+                const main = profiles.find(p => p._id === account.primary);
+                if (!main) return;
+                navigate("/settings/account", { replace: true });
+                if (main.hasPin) pick(main._id);
+                else void openShared(main._id);
+              }}>Manage profiles</Button>}
+              {trusted && <Button variant="ghost" onClick={async () => {
+                if (busy.current) return;
+                try { await forget({ deviceToken: trusted }); saveDevice(null); }
+                catch { setNotice("Couldn’t sign out. Try again."); }
+              }}>Sign out</Button>}
+            </div>
             {notice && <p role="status" className="max-w-[45ch] text-center text-subhead text-fg-muted">{notice}</p>}
             {profiles.length === 0 && (
               <p className="max-w-[40ch] text-center text-body text-fg-muted">
-                No profiles yet. They are created from the server with <code>profiles:seed</code>.
+                No profiles are available. Sign out and try another account.
               </p>
             )}
           </div>
@@ -154,8 +177,8 @@ function BackendSwitch() {
 
 type GateProfile = { _id: Id<"profiles">; name: string; hue: number; managed?: boolean };
 
-function PhoneSignIn({ profile, back }: { profile: GateProfile; back: () => void }) {
-  const begin = useMutation(api.profiles.beginTvLogin);
+function PhoneSignIn({ onDevice, back }: { onDevice: (device: string) => void; back: () => void }) {
+  const begin = useMutation(api.profiles.beginDeviceLogin);
   const finish = useMutation(api.profiles.finishTvLogin);
   const { setToken } = useSession();
   const [request, setRequest] = useState<{ code: string; proof: string } | null>(null);
@@ -166,7 +189,7 @@ function PhoneSignIn({ profile, back }: { profile: GateProfile; back: () => void
 
   useEffect(() => {
     let closed = false;
-    const pending = begin({ profileId: profile._id, desktop: true });
+    const pending = begin({ desktop: true, accountOnly: true });
     void pending.then(result => {
       if (closed) return;
       if (result) setRequest(result);
@@ -176,22 +199,22 @@ function PhoneSignIn({ profile, back }: { profile: GateProfile; back: () => void
       closed = true;
       void pending.then(result => result && finish({ ...result, cancel: true })).catch(() => {});
     };
-  }, [begin, finish, profile._id, attempt]);
+  }, [begin, finish, attempt]);
 
   useEffect(() => {
     if (status !== "approved" || !request || redeeming.current) return;
     redeeming.current = true;
     void finish({ ...request, deviceToken: deviceToken() ?? undefined }).then(result => {
       if (!result) return setError("This code has expired.");
-      rememberDevice(result.deviceToken);
-      setToken(result.token);
+      onDevice(result.deviceToken);
+      if (result.token) setToken(result.token);
     }).catch(() => setError("Couldn’t sign in. Get a new code."))
       .finally(() => { redeeming.current = false; });
-  }, [status, request, finish, setToken]);
+  }, [status, request, finish, setToken, onDevice]);
 
   return (
     <div className="flex flex-col items-center gap-5 text-center">
-      <h1 className="max-w-full break-words text-title font-semibold">Sign in as {profile.name}</h1>
+      <h1 className="max-w-full break-words text-title font-semibold">Sign in with phone</h1>
       {error || status === "expired" ? <>
         <p role="status">{error || "This code has expired."}</p>
         <Button onClick={() => { setRequest(null); setError(""); setAttempt(n => n + 1); }}>Get a new code</Button>
@@ -213,13 +236,7 @@ function PasswordStep({ profile, notice, onBack }: { profile: GateProfile; notic
   const [error, setError] = useState<string | null>(notice ?? null);
   const [busy, setBusy] = useState(false);
   const input = useRef<HTMLInputElement>(null);
-  const [phone, setPhone] = useState(false);
-
-  useEffect(() => {
-    input.current?.focus();
-  }, [phone]);
-
-  if (phone) return <PhoneSignIn profile={profile} back={() => setPhone(false)} />;
+  useEffect(() => { input.current?.focus(); }, []);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -296,9 +313,6 @@ function PasswordStep({ profile, notice, onBack }: { profile: GateProfile; notic
           {error}
         </p>
       </div>
-      <Button type="button" disabled={busy} icon={<QrCodeIcon />} onClick={() => setPhone(true)}>
-        Sign in with phone
-      </Button>
       <Button type="button" variant="ghost" icon={<ArrowLeftIcon />} onClick={onBack}>
         Switch profile
       </Button>
@@ -405,7 +419,7 @@ function PinStep({ profile, onBack, onPassword }: { profile: GateProfile; onBack
           Use password
         </Button>}
       </div>
-      <div role="group" aria-label="PIN pad" aria-busy={busy || undefined} className="grid grid-cols-3 gap-3">
+      <div role="group" aria-label="PIN pad" aria-busy={busy || undefined} className="ph-no-capture grid grid-cols-3 gap-3">
         {KEYS.map((key) => (
           <button
             key={key}
