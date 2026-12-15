@@ -24,7 +24,10 @@ preferences and party membership belong to individual profiles.
 
 The internal `accounts:migrate` mutation takes groups of `email`, `primary` (a personal profile id) and `members`
 (additional managed or shared profile ids). Run it once for the original friends together. It keeps their profile
-ids, PINs and password hashes and links the accounts as friends. Mixed-account devices lose trust. Production
+ids, PINs and primary password hashes and links the accounts as friends. For a single household, list secondary
+personal profiles in `convertPersonal` instead of `members`. They keep their PINs and history and lose their
+separate passwords. Only devices with a session for the primary profile keep access after this merge.
+Mixed-account devices lose trust. Production
 requires explicit approval. Until migration, old profiles can use “Use profile name” and remain in the legacy
 directory for installed clients. Update Samsung TVs before migrating them. Older versions use that directory.
 

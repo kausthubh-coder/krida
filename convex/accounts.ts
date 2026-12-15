@@ -35,7 +35,11 @@ async function primary(ctx: QueryCtx, token: string) {
 // Never let a browser trusted for one person inherit access to a different person's account.
 export const migrate = internalMutation({
   args: {
-    groups: v.array(v.object({ email: v.string(), primary: v.id("profiles"), members: v.array(v.id("profiles")) })),
+    groups: v.array(v.object({
+      email: v.string(), primary: v.id("profiles"), members: v.array(v.id("profiles")),
+      // Explicitly retire a second personal login while retaining its profile and PIN.
+      convertPersonal: v.optional(v.array(v.id("profiles"))),
+    })),
     confirmProd: v.optional(v.boolean()),
   },
   returns: v.array(v.id("accounts")),
@@ -43,11 +47,13 @@ export const migrate = internalMutation({
     assertSafeTarget("accounts:migrate", confirmProd);
     const ids: Id<"accounts">[] = [];
     const assignments = new Map<Id<"profiles">, Id<"accounts">>();
+    const merged = new Map<Id<"accounts">, Id<"profiles">>();
     const oldKeys = new Set<string | undefined>();
     for (const group of groups) {
       const email = normalize(group.email);
       const p = await ctx.db.get(group.primary);
-      if (!p || p.expiresAt !== undefined || p.sharedViewer || p.managed || group.members.length >= 12)
+      const convert = group.convertPersonal ?? [];
+      if (!p || p.expiresAt !== undefined || p.sharedViewer || p.managed || group.members.length + convert.length >= 12)
         invalid("Choose a personal profile and up to 11 additional profiles.");
       if (await byEmail(ctx, email)) invalid("That email is already in use.");
       const id = await ctx.db.insert("accounts", {
@@ -55,13 +61,21 @@ export const migrate = internalMutation({
         failedAttempts: p.failedAttempts, lockedUntil: p.lockedUntil,
       });
       ids.push(id);
-      for (const profileId of [p._id, ...group.members]) {
+      if (convert.length) merged.set(id, p._id);
+      for (const profileId of [p._id, ...group.members, ...convert]) {
         const member = await ctx.db.get(profileId);
-        if (!member || member.expiresAt !== undefined || accountId(ctx, member.account) ||
-            (member._id !== p._id && !member.managed && !member.sharedViewer)) invalid("Check the profile assignments.");
+        if (!member || member.expiresAt !== undefined || accountId(ctx, member.account)) invalid("Check the profile assignments.");
+        const converting = convert.includes(profileId);
+        if (converting) {
+          if (member._id === p._id || member.owner || member.managed || member.sharedViewer || member.account !== p.account)
+            invalid("Only another personal profile in the same household can become managed.");
+        } else if (member._id !== p._id && !member.managed && !member.sharedViewer) invalid("Check the profile assignments.");
         assignments.set(profileId, id);
         oldKeys.add(member.account);
-        await ctx.db.patch(profileId, { account: id, passwordHash: randomHex(32), oneTap: member.pinHash ? undefined : true });
+        await ctx.db.patch(profileId, {
+          account: id, managed: converting ? true : member.managed,
+          passwordHash: randomHex(32), oneTap: member.pinHash ? undefined : true,
+        });
       }
     }
     for (const id of ids) await ctx.db.patch(id, { friends: ids.filter(other => other !== id) });
@@ -69,7 +83,10 @@ export const migrate = internalMutation({
       for (const device of await ctx.db.query("devices").withIndex("by_account", q => q.eq("account", key)).collect()) {
         const account = device.lastProfileId && assignments.get(device.lastProfileId);
         const sessions = await ctx.db.query("sessions").withIndex("by_device", q => q.eq("deviceId", device._id)).collect();
-        if (account && sessions.every(s => assignments.get(s.profileId) === account)) await ctx.db.patch(device._id, { account });
+        // A device trusted by a retired password must not gain one-tap access to the owner.
+        const primaryId = account && merged.get(account);
+        const trusted = !primaryId || sessions.some(s => s.profileId === primaryId);
+        if (account && trusted && sessions.every(s => assignments.get(s.profileId) === account)) await ctx.db.patch(device._id, { account });
         else if (account || sessions.some(s => assignments.has(s.profileId))) await forget(ctx, device._id);
       }
     }

@@ -169,6 +169,44 @@ test("migration keeps sessions and PINs, with no public directory or cross-accou
   await expect(t.mutation(internal.accounts.migrate, { groups })).rejects.toThrow(/production/);
 });
 
+test("merging personal logins keeps both PINs and shared viewers without trusting the retired login's devices", async () => {
+  const { t, home, friend } = await fixture();
+  const second = await t.mutation(internal.profiles.add, { name: "Second", password: "secondary-password", hue: 70 });
+  const session = await t.mutation(api.profiles.signIn, { profileId: second, password: "secondary-password" });
+  if (!session.ok) throw new Error(session.message);
+  await t.mutation(api.profiles.setPin, { token: session.token, pin: "1052" });
+  const kid = await t.mutation(api.profiles.addProfile, { token: home.token, name: "Kid", pin: "0234" });
+  await t.mutation(internal.profiles.addSharedViewers, {});
+  const shared = (await t.query(api.profiles.list, {})).filter(p => p.sharedViewer);
+  const group = { email: credentials.email, primary: home.profileId, members: [kid, ...shared.map(p => p._id)] };
+  const migrate = (id: typeof second) => t.mutation(internal.accounts.migrate, { groups: [{ ...group, convertPersonal: [id] }] });
+  await expect(migrate(friend.profileId)).rejects.toThrow(/same household/);
+  await t.run(ctx => ctx.db.patch(second, { owner: true }));
+  await expect(migrate(second)).rejects.toThrow(/same household/);
+  await t.run(ctx => ctx.db.patch(second, { owner: undefined }));
+  await expect(t.mutation(internal.accounts.migrate, {
+    groups: [{ ...group, members: [...group.members, second] }],
+  })).rejects.toThrow(/assignments/);
+  await migrate(second);
+  expect(await t.query(api.accounts.device, { deviceToken: session.deviceToken })).toBeNull();
+  expect(await t.query(api.profiles.me, { token: session.token })).toBeNull();
+  expect((await t.query(api.profiles.me, { token: home.token }))?.email).toBe(group.email);
+  expect(await t.mutation(api.accounts.login, { ...credentials, password: "secondary-password" })).toBeNull();
+  const device = (await t.mutation(api.accounts.login, { ...credentials, password: "qa-password" }))!;
+  expect((await t.query(api.profiles.list, device)).map(p => p._id)).toEqual([
+    home.profileId, second, kid, ...shared.map(p => p._id),
+  ]);
+  expect(shared.map(p => p.sharedViewer)).toEqual(["family", "guest"]);
+  for (const profile of shared)
+    expect((await t.mutation(api.profiles.signIn, { ...device, profileId: profile._id, password: "" })).ok).toBe(true);
+  for (const [profileId, pin] of [[second, "1052"], [kid, "0234"]] as const) {
+    const opened = await t.mutation(api.profiles.signInWithPin, { ...device, profileId, pin });
+    if (!opened.ok) throw new Error(opened.message);
+    expect((await t.query(api.profiles.me, { token: opened.token }))?.managed).toBe(true);
+    await expect(t.mutation(api.accounts.invite, { token: opened.token })).rejects.toThrow(/main profile/);
+  }
+});
+
 test("password lockout is shared across sign-in forms and expires", async () => {
   const { t, first } = await migratedAccounts();
   for (let i = 0; i < 5; i++)
