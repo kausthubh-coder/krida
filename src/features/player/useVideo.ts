@@ -34,7 +34,16 @@ export function useHlsStream(video: HTMLVideoElement | null, src: string, sync: 
           },
         },
       });
+      // TorBox's stream server can get stuck on one copy and never send a byte of it (2026-12-17). Left to the retries
+      // below, that spins for six minutes; two segments in a row timing out mean this copy isn't coming.
+      let timeouts = 0;
       hls.on(Hls.Events.ERROR, (_, data) => {
+        if (data.details === Hls.ErrorDetails.FRAG_LOAD_TIMEOUT && ++timeouts >= 2) {
+          hls.stopLoad();
+          logProblem("hls", "segments never arrived", { timeouts });
+          setFatal("TorBox isn’t sending this copy.");
+          return;
+        }
         if (!data.fatal) return;
         if (data.type === Hls.ErrorTypes.NETWORK_ERROR && networkRetries < 3) {
           networkRetries++;
@@ -47,7 +56,7 @@ export function useHlsStream(video: HTMLVideoElement | null, src: string, sync: 
           setFatal("The stream stopped loading.");
         }
       });
-      hls.on(Hls.Events.FRAG_LOADED, () => (networkRetries = 0));
+      hls.on(Hls.Events.FRAG_LOADED, () => (networkRetries = timeouts = 0));
       // A seek that interrupts a partial segment can leave frames in the parser. hls.js then
       // asks for the segment before the target and fetches the target twice. Reset the parser
       // before its seek handler aborts that request. Leave buffered and same-segment seeks alone.
