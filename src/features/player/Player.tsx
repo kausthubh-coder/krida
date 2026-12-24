@@ -166,7 +166,10 @@ export function Player({
     token,
     audio,
     title: m.episodeTitle ? `${m.name} · ${episodeLabel(m.season, m.episode)}` : m.name,
+    size: stream.size,
     startAt: sync.expected,
+    // In a party everyone starts at the room's own second. A film already playing is joined where it is.
+    startFrom: room.kind === "solo" && !room.playback.playing ? sync.startFrom : undefined,
     setFatal,
   });
   useEffect(() => {
