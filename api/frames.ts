@@ -27,7 +27,7 @@ export default endpoint(async (params, request) => {
   const index = read ? await readIndex(read) : null;
   return Response.json(index, {
     headers: index
-      ? { "Cache-Control": "private, max-age=86400", "Vercel-CDN-Cache-Control": "max-age=31536000, immutable" }
+      ? { "Cache-Control": "private, max-age=2592000, immutable", "Vercel-CDN-Cache-Control": "max-age=31536000, immutable" }
       : { "Cache-Control": "no-store" },
   });
 });
