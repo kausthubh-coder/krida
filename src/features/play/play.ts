@@ -146,7 +146,9 @@ export function useWarmSources(media: Media | undefined) {
   const warmList = useMutation(api.sources.warm);
   const warm = useWarm();
   const latest = useRef(media);
-  latest.current = media;
+  useEffect(() => {
+    latest.current = media;
+  });
   const type = media?.type;
   const videoId = media?.videoId;
   useEffect(() => {
