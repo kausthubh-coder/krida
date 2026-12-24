@@ -176,6 +176,28 @@ export async function presentMembers(ctx: MutationCtx, roomId: Id<"rooms">) {
   return rows.filter((m) => !m.left && (m.watching ?? true) && now - m.lastSeenAt < PRESENT_MS);
 }
 
+/** An action that took longer than this to arrive waited out a lost connection. */
+const LATE_CONTROL_MS = 10_000;
+/** A stall holds the room after 2.5 seconds (`holdStep`), so one much further behind is from a device that was away. */
+const BEHIND_S = 8;
+
+/**
+ * Whether an action comes from someone catching up with a room that went on without them. Convex sends what was pressed
+ * offline once it's back, however old, and a laptop that slept says "wait" from where it fell asleep. Either would stop
+ * the film for whoever watched on and take them back there. Alone it still counts: there it's your own place.
+ */
+export async function fromTheRoomsPast(
+  ctx: MutationCtx, room: Doc<"rooms">, by: Id<"profiles">,
+  { action, position, at }: { action: string; position: number; at?: number },
+) {
+  const late = at !== undefined && Date.now() - at > LATE_CONTROL_MS;
+  const behind = action === "wait" && room.playback.playing && currentPosition(room) - position > BEHIND_S;
+  if (!late && !behind) return false;
+  const others = (await presentMembers(ctx, room._id)).filter((m) => m.profileId !== by);
+  // When everyone else is stalled too, nobody has gone on: the room waits, and misses nothing.
+  return others.some((m) => late || !m.buffering);
+}
+
 /**
  * Nobody but `by` is in the player: stop the shared clock, so whoever comes back carries on from where it was left
  * instead of minutes later. `since` is when `by` stopped watching, at most the presence window ago. Returns whether
