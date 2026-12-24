@@ -5,8 +5,9 @@ written rows, so:
 
 - `scripts/usage.mjs` ranks functions by database reads and writes from recent logs and prints the month so far. The
   budget is about 33 MB a day. Run it with `--prod` only with the owner's go (`docs/ops.md`).
-- Public data never touches Convex (see "What runs where" in `docs/architecture.md`). Home is `/api/rows` plus two small queries: `recs.rows`
-  (this profile's picks; it reads the Simkl connection only for a profile with no picks yet) and `catalogs.friends`.
+- Public data never touches Convex (see "What runs where" in `docs/architecture.md`). Home is `/api/rows` plus three small queries: `recs.rows`
+  (this profile's picks; it reads the Simkl connection only for a profile with no picks yet), `catalogs.friends` and
+  `asks.mine` (at most 60 rows each way, kept short by `asks.set`).
 - A profile's own tables are pulled by what changed (`sync.pull`), so a rating reads a row or two and a play saving
   its position reads one. A browser starting fresh reads them once, page by page (`sync.snapshot`).
 - The Samsung app reads `library.overview`, `library.toRate` and `progress.continueWatching` directly.

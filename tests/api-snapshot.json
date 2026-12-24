@@ -152,6 +152,106 @@
       }
     }
   },
+  "asks:mine": {
+    "kind": "query",
+    "args": {
+      "token": {
+        "fieldType": {
+          "type": "string"
+        },
+        "optional": false
+      }
+    }
+  },
+  "asks:set": {
+    "kind": "mutation",
+    "args": {
+      "token": {
+        "fieldType": {
+          "type": "string"
+        },
+        "optional": false
+      },
+      "item": {
+        "fieldType": {
+          "type": "object",
+          "value": {
+            "id": {
+              "fieldType": {
+                "type": "string"
+              },
+              "optional": false
+            },
+            "type": {
+              "fieldType": {
+                "type": "union",
+                "value": [
+                  {
+                    "type": "literal",
+                    "value": "movie"
+                  },
+                  {
+                    "type": "literal",
+                    "value": "series"
+                  }
+                ]
+              },
+              "optional": false
+            },
+            "name": {
+              "fieldType": {
+                "type": "string"
+              },
+              "optional": false
+            },
+            "poster": {
+              "fieldType": {
+                "type": "string"
+              },
+              "optional": true
+            },
+            "year": {
+              "fieldType": {
+                "type": "string"
+              },
+              "optional": true
+            }
+          }
+        },
+        "optional": false
+      },
+      "withIds": {
+        "fieldType": {
+          "type": "array",
+          "value": {
+            "type": "id",
+            "tableName": "profiles"
+          }
+        },
+        "optional": false
+      },
+      "state": {
+        "fieldType": {
+          "type": "union",
+          "value": [
+            {
+              "type": "literal",
+              "value": "in"
+            },
+            {
+              "type": "literal",
+              "value": "no"
+            },
+            {
+              "type": "literal",
+              "value": "clear"
+            }
+          ]
+        },
+        "optional": false
+      }
+    }
+  },
   "catalogs:friends": {
     "kind": "query",
     "args": {
