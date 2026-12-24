@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { alsoMatching, normalizeTitle, pickTopResult } from "../src/features/search/components/topResult";
-import { landed } from "../src/features/search/components/draft";
+import { landed } from "../src/features/search/components/landed";
 import { EMPTY_BATCHES, keepLoading } from "../src/features/search/components/paging";
 
 type Item = { name: string; year?: string; type: "movie" | "series" };
