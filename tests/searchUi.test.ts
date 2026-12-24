@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { alsoMatching, normalizeTitle, pickTopResult } from "../src/features/search/components/topResult";
+import { landed } from "../src/features/search/components/landed";
 import { EMPTY_BATCHES, keepLoading } from "../src/features/search/components/paging";
 
 type Item = { name: string; year?: string; type: "movie" | "series" };
@@ -95,5 +96,27 @@ describe("keepLoading", () => {
       batches.push(batch(18, "series").concat(batch(1)));
     }
     expect(requests).toBe(EMPTY_BATCHES);
+  });
+});
+
+describe("landed", () => {
+  test("a query typing wrote stays out of the field, however late it lands", () => {
+    const written = ["th", "the d"];
+    expect(landed(written, "th")).toBe(true);
+    expect(written).toEqual(["the d"]);
+    expect(landed(written, "the d")).toBe(true);
+    expect(written).toEqual([]);
+  });
+
+  test("one that never landed doesn't hide a later Back to it", () => {
+    const written = ["th", "the d"];
+    expect(landed(written, "the d")).toBe(true);
+    expect(landed(written, "th")).toBe(false);
+  });
+
+  test("a link or Back goes into the field, and what was on its way before it is forgotten", () => {
+    const written = ["dune"];
+    expect(landed(written, "heat")).toBe(false);
+    expect(landed(written, "dune")).toBe(false);
   });
 });
