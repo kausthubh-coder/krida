@@ -23,7 +23,7 @@ import {
 import { alsoMatching, pickTopResult } from "./components/topResult";
 import { keepLoading } from "./components/paging";
 import { paramsFor, useSearch, type SearchState } from "./components/useSearch";
-import { useSearchDraft } from "./components/draft";
+import { landed, useSearchDraft } from "./components/draft";
 
 type Filter = "all" | "movie" | "series";
 // Messages about the search sit under the field, centred on it rather than on the page.
@@ -42,14 +42,20 @@ export function SearchPage() {
   const bubble = useRef<Bubble | null>(null);
   const recent = useRecentSearches();
 
-  // A URL update from our own typing must keep the draft's trailing space.
-  useEffect(() => setInput((draft) => draft.trim() === urlQuery ? draft : urlQuery), [urlQuery, setInput]);
+  // The URL follows typing a moment later, when the field may already say more. Only a change from elsewhere (Back, a
+  // link) goes into the field: putting our own back would take away the letters typed since.
+  const written = useRef<string[]>([]);
+  useEffect(() => {
+    if (!landed(written.current, urlQuery)) setInput((draft) => draft.trim() === urlQuery ? draft : urlQuery);
+  }, [urlQuery, setInput]);
 
   // Keep the URL in step with typing, so back and refresh land on the same results.
   useEffect(() => {
     const q = input.trim();
     const t = setTimeout(() => {
-      if (q !== urlQuery) setParams(paramsFor(q), { replace: true });
+      if (q === urlQuery) return;
+      written.current.push(q);
+      setParams(paramsFor(q), { replace: true });
     }, 300);
     return () => clearTimeout(t);
   }, [input, urlQuery, setParams]);
