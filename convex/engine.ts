@@ -20,8 +20,11 @@ type Viewer = { audioLang?: string; subLang?: string; screen?: Screen; binge?: s
 type Choice = { index?: number; key?: string };
 
 const AUTO_TRIES = 4;
-/** A prepared stream stays good to start from for this long (expired TorBox sessions are refreshed). */
-const WARM_TTL_MS = 3 * 60 * 60 * 1000;
+/**
+ * A prepared stream stays good to start from for this long. TorBox's session for it may have run out by then: the
+ * playlist asks for a new one when that happens (http.ts), and Krida's apps play the file itself, which needs none.
+ */
+const WARM_TTL_MS = 24 * 60 * 60 * 1000;
 /**
  * After that, its file is restarted with one TorBox call instead of being searched for again. TorBox keeps a file
  * for 30 days after it was last downloaded, so streams not started in that time are dropped (`sweep`).
@@ -315,17 +318,6 @@ export const prepare = internalAction({
           ? (await sharedStream(ctx, media, viewer, step))!
           : { stream: await buildStream(ctx, media, { index, key }, viewer, step, attempts), warm: false };
       const streamId = stream._id;
-      if (warm) {
-        console.log(`prepared ${media.videoId} from a warm stream`);
-        // Skip times may have been added to IntroDB since this was prepared.
-        const segments = await segmentsFor(media);
-        await ctx.runMutation(internal.engine.patchSegments, {
-          streamId,
-          intro: segments.intro ?? stream.intro,
-          recap: segments.recap,
-          outro: segments.outro,
-        });
-      }
       await ctx.runMutation(internal.rooms.setReady, {
         roomId,
         jobId,
@@ -334,6 +326,18 @@ export const prepare = internalAction({
         source: stream.source ?? { addon: "Source" },
         picked,
       });
+      if (warm) {
+        console.log(`prepared ${media.videoId} from a warm stream`);
+        // Skip times may have been added to IntroDB since this was prepared. After the room is ready: the picture
+        // takes longer to come than they do, and the player takes them as they arrive.
+        const segments = await segmentsFor(media);
+        await ctx.runMutation(internal.engine.patchSegments, {
+          streamId,
+          intro: segments.intro ?? stream.intro,
+          recap: segments.recap,
+          outro: segments.outro,
+        }).catch(() => {}); // The film is already playing: skip times that couldn't be kept don't stop it.
+      }
       const { addon, resolution, size } = stream.source ?? {};
       await track("play_build", { ...facts(), outcome: warm ? "warm" : "built", addon, resolution, size }, room.requestedBy);
     } catch (error) {
