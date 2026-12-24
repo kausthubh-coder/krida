@@ -299,7 +299,7 @@ export const prepare = internalAction({
     // The screens in the room: SDR if anyone's is (see rooms.screenFor).
     screen: v.optional(playbackScreenValidator),
   },
-  handler: async (ctx, { roomId, jobId, index, key, startAt, screen }) => {
+  handler: async (ctx, { roomId, jobId, index, key, screen }) => {
     const room = await ctx.runQuery(internal.rooms.getInternal, { roomId });
     if (!room || room.jobId !== jobId || !room.media) return;
     const media = room.media;
@@ -331,8 +331,6 @@ export const prepare = internalAction({
         source: stream.source ?? { addon: "Source" },
         picked,
       });
-      // While the page opens its player.
-      const primed = playsHls(viewer) ? primeStream(ctx, stream, viewer.audioLang, startAt) : undefined;
       if (warm) {
         console.log(`prepared ${media.videoId} from a warm stream`);
         // Skip times may have been added to IntroDB since this was prepared. Asked once the room is ready: the picture
@@ -345,7 +343,6 @@ export const prepare = internalAction({
           outro: segments.outro,
         }).catch(() => {}); // The film is already playing: skip times that couldn't be kept don't stop it.
       }
-      await primed;
       const { addon, resolution, size } = stream.source ?? {};
       await track("play_build", { ...facts(), outcome: warm ? "warm" : "built", addon, resolution, size }, room.requestedBy);
     } catch (error) {

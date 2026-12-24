@@ -44,11 +44,7 @@ async function fixture({ presignedToken = "good", age = HOUR, screen = "sdr" as 
       videoId: "tt999", sourceIndex: 0, rankedFor: `eng|#${screen}`, createdAt: now - age,
     });
     if (position) await ctx.db.insert("progress", { profileId, media, position, duration: 200, finished: false, updatedAt: now });
-    const roomId = await ctx.db.insert("rooms", {
-      hostId: profileId, kind: "solo", media, status: "preparing", requestedBy: profileId, jobId: 1,
-      playback: { playing: false, position, anchorAt: now, seq: 0 }, createdAt: now, lastActiveAt: now,
-    });
-    return { profileId, streamId, roomId };
+    return { profileId, streamId };
   });
   return { t, ...ids };
 }
@@ -68,22 +64,14 @@ test("segmentAt finds the segment on screen at a time", () => {
   expect([at(0), at(4.99), at(5), at(72), at(199.9), at(200)]).toEqual(["video1.ts", "video1.ts", "video2.ts", "video15.ts", "video40.ts", undefined]);
 });
 
-test("Play in a browser has TorBox cut the first picture, in the track and at the second the player opens with", async () => {
-  torbox(["good"]);
-  const { t, roomId } = await fixture();
-  await t.action(internal.engine.prepare, { roomId, jobId: 1, startAt: 72, screen: "sdr" });
-  expect(calls).toEqual(["good/null/null/1/playlist.m3u8", "good/null/null/1/video15.ts"]);
-});
-
 test("Krida's apps play the file itself, so nothing is cut for them", async () => {
   torbox(["good"]);
-  const { t, roomId, profileId } = await fixture({ screen: "app" });
-  await t.action(internal.engine.prepare, { roomId, jobId: 1, startAt: 72, screen: "app" });
+  const { t, profileId } = await fixture({ screen: "app" });
   await t.action(internal.engine.warm, { media, profileId, screen: "app" });
   expect(calls).toEqual([]);
 });
 
-test("a warm-up does it ahead of Play, where the profile left off", async () => {
+test("a warm-up has TorBox cut the first picture, in the track and at the second the player opens with", async () => {
   torbox(["good"]);
   const { t, profileId } = await fixture({ position: 31 });
   await t.action(internal.engine.warm, { media, profileId, screen: "sdr" });

@@ -40,8 +40,9 @@ export function segmentAt(playlist: string, base: string, position: number) {
 }
 
 /**
- * Has TorBox cut the first picture before the browser asks for it. The first request for a file's playlist takes it
- * 1.2 to 2 s and the first for a segment 1.2 to 4 s more; asked again, each answers in 0.2 s (December 2026). In turn,
+ * Has TorBox cut the first picture ahead of Play. A browser waited a median 3.3 s for a file's first playlist and
+ * segment (2.9 to 8 s, 8 files), and 0.4 s once they had been asked for before (0.3 to 1.1 s, 7 files; December 2026).
+ * Starting this only once Play is pressed gained nothing (3.5 s, 8 files), so `prepare` doesn't. The two go in turn,
  * because asking for both at once got a 429. Only the answer's start is read, so the film itself isn't downloaded.
  * Nothing waits on this: when it fails, the player asks as if it hadn't run.
  */
