@@ -3,7 +3,7 @@ import { internalAction, internalQuery, type ActionCtx } from "./_generated/serv
 import { internalMutation } from "./functions";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
-import { createStream, fetchSegments, NotOnTorbox, resolveToTorbox, SlowSource, SourceError, UnavailableSource, type FailKind, type RawSource } from "./lib/providers";
+import { createStream, fetchSegments, NotOnTorbox, onceListed, resolveToTorbox, SlowSource, SourceError, UnavailableSource, type FailKind, type RawSource } from "./lib/providers";
 import { parseSource, pending } from "./lib/parse";
 import { contextFor, languageFor, rankSources, sourceKey, type RankContext, type Screen } from "./lib/rank";
 import { sha256 } from "./lib/auth";
@@ -170,14 +170,15 @@ async function buildStream(
       await step("Adding to TorBox…", note);
       const last = n === candidates.length - 1;
       let slowest = { host: "", ms: 0 };
-      const { torrentId, fileId, hash } = await resolveToTorbox(item, ranking, {
+      const { torrentId, fileId, hash, added } = await resolveToTorbox(item, ranking, {
         limitMs: last ? undefined : SLOW_SOURCE_MS,
         onTimed: (host, ms) => { if (ms > slowest.ms) slowest = { host, ms }; },
       });
       const resolvedMs = Date.now() - t0;
       if (resolvedMs > SLOW_LOG_MS) await slow(slowest.host, slowest.ms);
       await step("Starting stream…", note);
-      const { chapterIntro, ...stream } = await createStream(torrentId, fileId);
+      const start = () => createStream(torrentId, fileId);
+      const { chapterIntro, ...stream } = await (added ? onceListed(start) : start());
       const segments = await segmentsLookup;
       const intro = segments.intro ?? chapterIntro;
       console.log(`prepared ${media.videoId} source ${i}: resolve ${resolvedMs}ms, total ${Date.now() - t0}ms`);
@@ -315,17 +316,6 @@ export const prepare = internalAction({
           ? (await sharedStream(ctx, media, viewer, step))!
           : { stream: await buildStream(ctx, media, { index, key }, viewer, step, attempts), warm: false };
       const streamId = stream._id;
-      if (warm) {
-        console.log(`prepared ${media.videoId} from a warm stream`);
-        // Skip times may have been added to IntroDB since this was prepared.
-        const segments = await segmentsFor(media);
-        await ctx.runMutation(internal.engine.patchSegments, {
-          streamId,
-          intro: segments.intro ?? stream.intro,
-          recap: segments.recap,
-          outro: segments.outro,
-        });
-      }
       await ctx.runMutation(internal.rooms.setReady, {
         roomId,
         jobId,
@@ -334,6 +324,18 @@ export const prepare = internalAction({
         source: stream.source ?? { addon: "Source" },
         picked,
       });
+      if (warm) {
+        console.log(`prepared ${media.videoId} from a warm stream`);
+        // Skip times may have been added to IntroDB since this was prepared. Asked once the room is ready: the picture
+        // takes longer to come than they do, and the player takes them as they arrive.
+        const segments = await segmentsFor(media);
+        await ctx.runMutation(internal.engine.patchSegments, {
+          streamId,
+          intro: segments.intro ?? stream.intro,
+          recap: segments.recap,
+          outro: segments.outro,
+        }).catch(() => {}); // The film is already playing: skip times that couldn't be kept don't stop it.
+      }
       const { addon, resolution, size } = stream.source ?? {};
       await track("play_build", { ...facts(), outcome: warm ? "warm" : "built", addon, resolution, size }, room.requestedBy);
     } catch (error) {
