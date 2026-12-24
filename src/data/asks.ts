@@ -22,13 +22,13 @@ export function useAsks(): Asks | undefined {
 }
 
 /** The asks as they'll be once the server has this answer. */
-export function withAnswer(asks: Asks, item: Item, withIds: string[], state: Answer, now: number): Asks {
+export function withAnswer(asks: Asks, item: Item, withIds: string[], state: Answer): Asks {
   return asks.map((entry) => {
     if (!withIds.includes(entry.friend._id)) return entry;
     const them = entry.titles.find((t) => t.id === item.id)?.them ?? false;
     const rest = entry.titles.filter((t) => t.id !== item.id);
     if (state === "clear" && !them) return { ...entry, titles: rest };
-    return { ...entry, titles: [{ ...item, me: state === "clear" ? null : state, them, at: now }, ...rest] };
+    return { ...entry, titles: [{ ...item, me: state === "clear" ? null : state, them, at: Date.now() }, ...rest] };
   });
 }
 
@@ -37,7 +37,7 @@ export function useSetAsk() {
   const { token } = useAuthed();
   const set = useMutation(api.asks.set).withOptimisticUpdate((store, { token, item, withIds, state }) => {
     const asks = store.getQuery(api.asks.mine, { token });
-    if (asks) store.setQuery(api.asks.mine, { token }, withAnswer(asks, item, withIds, state, Date.now()));
+    if (asks) store.setQuery(api.asks.mine, { token }, withAnswer(asks, item, withIds, state));
   });
   const answer = async (title: Item, to: To[], state: Answer, where: "row" | "sheet" | "menu" | "undo") => {
     const failed = "Couldn’t save that. Try again.";

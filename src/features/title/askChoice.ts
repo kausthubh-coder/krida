@@ -1,6 +1,4 @@
-import { HandPointingIcon } from "@phosphor-icons/react";
 import { useAsks, useSetAsk } from "../../data/asks";
-import { Button } from "../../ui/ui";
 import { useOpenStartParty } from "../party";
 import { useTitleTarget } from "../play";
 import type { StatusItem } from "./watchStatus";
@@ -31,10 +29,4 @@ export function useAskChoice(item: StatusItem): { label: string; onSelect: () =>
       openStartParty(media, startAt);
     },
   };
-}
-
-/** The same choice in a long press's peek, touch's card menu. */
-export function AskChoice({ item }: { item: StatusItem }) {
-  const choice = useAskChoice(item);
-  return choice && <Button icon={<HandPointingIcon />} onClick={() => void choice.onSelect()}>{choice.label}</Button>;
 }
