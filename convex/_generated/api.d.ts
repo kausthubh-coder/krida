@@ -26,6 +26,7 @@ import type * as lib_auth from "../lib/auth.js";
 import type * as lib_deployment from "../lib/deployment.js";
 import type * as lib_downloads from "../lib/downloads.js";
 import type * as lib_episodes from "../lib/episodes.js";
+import type * as lib_hls from "../lib/hls.js";
 import type * as lib_libraryViews from "../lib/libraryViews.js";
 import type * as lib_mergeTitle from "../lib/mergeTitle.js";
 import type * as lib_parse from "../lib/parse.js";
@@ -90,6 +91,7 @@ declare const fullApi: ApiFromModules<{
   "lib/deployment": typeof lib_deployment;
   "lib/downloads": typeof lib_downloads;
   "lib/episodes": typeof lib_episodes;
+  "lib/hls": typeof lib_hls;
   "lib/libraryViews": typeof lib_libraryViews;
   "lib/mergeTitle": typeof lib_mergeTitle;
   "lib/parse": typeof lib_parse;

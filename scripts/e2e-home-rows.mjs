@@ -30,8 +30,8 @@ function instrument() {
   }).observe({ type: "layout-shift", buffered: true });
 }
 
-async function open(width, height) {
-  const context = await br.newContext({ viewport: { width, height } });
+async function open(width, height, touch = false) {
+  const context = await br.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch });
   await context.addInitScript(instrument);
   const page = await context.newPage();
   watch(page, `${width}px`);
@@ -144,6 +144,24 @@ for (const [width, height] of [[1440, 900], [390, 844]]) {
   const episode = /S(\d+) E(\d+)/.exec(label);
   check("a title page fetches its sources once", asked.length === 1, asked.map((a) => a.videoId).join(", "));
   check("...for the episode Play shows", !!episode && asked[0]?.videoId.endsWith(`:${episode[1]}:${episode[2]}`), label);
+  await page.close();
+}
+
+{
+  // A touch screen has nothing to rest on Play, so a second on a title's page prepares it there. Leaving sooner doesn't.
+  const page = await open(390, 844, true);
+  const link = page.locator("main [data-rail] a[href^='/title/movie/']");
+  const play = page.locator("main button").filter({ hasText: /^(Play|Resume)/ }).first();
+  await link.first().click();
+  await play.waitFor();
+  await page.goBack();
+  await page.waitForTimeout(1500);
+  check("a phone passing through a title page prepares nothing", (await calls(page, "rooms:warm")).length === 0);
+  await link.first().click();
+  await play.waitFor();
+  await page.waitForTimeout(2500);
+  const warmed = await calls(page, "rooms:warm");
+  check("a phone staying on a title page prepares it once", warmed.length === 1 && page.url().endsWith(warmed[0].media?.videoId), warmed.map((w) => w.media?.videoId).join(", "));
   await page.close();
 }
 

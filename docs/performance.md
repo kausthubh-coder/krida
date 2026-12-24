@@ -4,10 +4,14 @@
 
 - Play is prepared before it's pressed. A title page fetches the sources its Play button would use (`sources.warm`,
   AIOStreams only). Resting the pointer on any Play button for 300 ms prepares the whole stream, TorBox included
-  (`useWarmOnHover` → `rooms.warm`). One fetch per source list and one build per episode run at a time
+  (`useWarmOnHover` → `rooms.warm`). A touch screen has nothing to rest, so there a second on a title page does it
+  (`useWarmSources`). For browsers it also has TorBox cut the first picture, where the profile left off
+  (`primeStream` in `convex/lib/hls.ts`): the first playlist and segment took a median 3.3 s (2.9 to 8, 8 files), and
+  0.4 s once asked for before (0.3 to 1.1, 7 files). Asking only once Play is pressed gained nothing. One fetch per source list and one build per episode run at a time
   (`sourceFetches`, `streamBuilds`); a Play that arrives meanwhile waits for it and shows its step. Source lists can
   be hundreds of KB, so freshness and waiting read `sourceFetches`, and the list itself is a file.
-- A prepared stream starts at once for 3 hours. For 30 days after that (TorBox keeps a file that long after its
+- A prepared stream starts at once for a day (a browser's playlist renews TorBox's session when it has run out, and
+  gives a stream server that doesn't answer 6 seconds). For 30 days after that (TorBox keeps a file that long after its
   last download), Play restarts the same file with one `createstream` call instead of searching again, and falls
   back to a full build if TorBox has dropped it. Daily crons drop source lists after 2 days and streams nobody
   started in 30 days (`sources.sweep`, `engine.sweep`, batched).

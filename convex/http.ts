@@ -2,6 +2,7 @@ import { httpRouter } from "convex/server";
 import { httpAction } from "./_generated/server";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
+import { openPlaylist } from "./lib/hls";
 import { createStream, playlistUrl, torboxKey } from "./lib/providers";
 
 const http = httpRouter();
@@ -28,28 +29,11 @@ http.route({
     const profileId = await ctx.runQuery(internal.profiles.validate, { token });
     if (!profileId || !streamId) return new Response("Unauthorized", { status: 401, headers: cors });
 
-    let stream = await ctx.runQuery(internal.engine.getStream, { streamId }).catch(() => null);
+    const stream = await ctx.runQuery(internal.engine.getStream, { streamId }).catch(() => null);
     if (!stream) return new Response("Not found", { status: 404, headers: cors });
 
-    const fetchPlaylist = async (domain: string, presigned: string) => {
-      const base = playlistUrl(domain, presigned, audio);
-      const res = await fetch(`${base}playlist.m3u8?token=${torboxKey()}&scrobbling_enabled=False`);
-      return { res, base };
-    };
-
-    let { res, base } = await fetchPlaylist(stream.domain, stream.presignedToken);
-    if (!res.ok) {
-      // TorBox stream sessions expire. Start a fresh one for the same file and try once more.
-      const { chapterIntro: _unused, ...fresh } = await createStream(stream.torrentId, stream.fileId);
-      await ctx.runMutation(internal.engine.patchStream, {
-        streamId,
-        presignedToken: fresh.presignedToken,
-        domain: fresh.domain,
-      });
-      stream = { ...stream, presignedToken: fresh.presignedToken, domain: fresh.domain };
-      ({ res, base } = await fetchPlaylist(stream.domain, stream.presignedToken));
-    }
-    if (!res.ok) return new Response(`Upstream ${res.status}`, { status: 502, headers: cors });
+    const { res, base } = await openPlaylist(ctx, stream, audio);
+    if (!res?.ok) return new Response(`Upstream ${res?.status ?? "timeout"}`, { status: 502, headers: cors });
 
     return playlist(await res.text(), base);
   }),
