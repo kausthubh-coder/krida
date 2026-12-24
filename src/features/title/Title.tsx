@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { barBubble } from "../../ui/barBubble";
 import { Glass } from "bubli";
 import { useParams } from "react-router";
@@ -194,18 +194,31 @@ function TitleView({ meta, filling }: { meta: Meta; filling: boolean }) {
       : pickingWith.length
         ? `Picking with ${names(pickingWith)}. Suggest puts it on the table, and it starts when you’re ${pickingWith.length > 1 ? "all" : "both"} in.`
         : "You’re in a party. Suggest this for when they get here, or play it now.";
+  const start = async () => {
+    setStarting(true);
+    await play(targetMedia, { startAt });
+    setStarting(false);
+  };
+  // Play pressed before your place in it (or your party) has loaded waits for them: played at once, it would start the
+  // film from 0:00, or the show from its first episode, and then save that over where you were.
+  const placed = progress !== undefined && simkl !== undefined && party !== undefined;
+  const [early, setEarly] = useState(false);
+  useEffect(() => {
+    if (!early || !placed) return;
+    setEarly(false);
+    void start();
+  }, [early, placed]); // eslint-disable-line react-hooks/exhaustive-deps -- once, with what the page knows by then
   const playButton = (primary = true, label = playLabel, before?: () => void) => (
     <Button
       variant={primary ? "primary" : "glass"}
       size="lg"
-      loading={starting}
+      loading={starting || early}
       icon={<PlayIcon weight="fill" />}
       {...warmPlay}
-      onClick={async () => {
+      onClick={() => {
         before?.();
-        setStarting(true);
-        await play(targetMedia, { startAt });
-        setStarting(false);
+        if (placed) void start();
+        else setEarly(true);
       }}
       className="min-w-0"
     >

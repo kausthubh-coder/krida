@@ -1,7 +1,9 @@
 // Presence in the room, and saving where you are.
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import type { useMutation } from "convex/react";
-import type { api } from "../../../convex/_generated/api";
+import { getFunctionName } from "convex/server";
+import { api } from "../../../convex/_generated/api";
+import { CONVEX_URL } from "../../data/backend";
 import { currentScreen } from "../../ui/screen";
 import type { RoomData } from "../party";
 
@@ -45,14 +47,17 @@ export function useSaveProgress(
 ) {
   const mediaRef = useRef(media);
   mediaRef.current = media;
+  /** Where the film is, or null when there's nothing worth keeping yet. */
+  const spot = useCallback(() => {
+    if (!video) return null;
+    const d = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : streamDuration ?? 0;
+    return d > 0 && video.currentTime > 5 ? { token, media: mediaRef.current, position: video.currentTime, duration: d } : null;
+  }, [video, streamDuration, token]);
   // The server keeps a tick a minute; pausing, hiding the tab and leaving keep the exact spot.
   const save = useCallback((final = false) => {
-    if (!video) return;
-    const d = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : streamDuration ?? 0;
-    if (d > 0 && video.currentTime > 5) {
-      void saveProgress({ token, media: mediaRef.current, position: video.currentTime, duration: d, final }).catch(() => {});
-    }
-  }, [video, streamDuration, saveProgress, token]);
+    const at = spot();
+    if (at) void saveProgress({ ...at, final }).catch(() => {});
+  }, [spot, saveProgress]);
   useEffect(() => {
     const id = setInterval(() => !paused && save(), 30_000);
     return () => clearInterval(id);
@@ -65,6 +70,23 @@ export function useSaveProgress(
     document.addEventListener("visibilitychange", onHide);
     return () => document.removeEventListener("visibilitychange", onHide);
   }, [save]);
-  useEffect(() => () => save(true), [save]);
+  useEffect(() => {
+    // The page is going (the tab closed, or reloaded), and Convex's socket goes with it, often before the save is out.
+    // The browser finishes a keepalive request by itself.
+    const onGone = () => {
+      const at = spot();
+      if (!at) return;
+      void fetch(`${CONVEX_URL}/api/mutation`, {
+        method: "POST",
+        keepalive: true,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ path: getFunctionName(api.progress.save), args: { ...at, final: true }, format: "json" }),
+      }).catch(() => {});
+    };
+    window.addEventListener("pagehide", onGone);
+    return () => window.removeEventListener("pagehide", onGone);
+  }, [spot]);
+  // A layout effect: its cleanup runs before the stream's (useHlsStream), which empties the element and its time with it.
+  useLayoutEffect(() => () => save(true), [save]);
   return save;
 }
