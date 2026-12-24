@@ -9,6 +9,7 @@ import { hiddenBy, unwatchedFor } from "./lib/unwatched";
 import { expandEpisodes, withoutEpisodes } from "./lib/simkl";
 import { invalidateStats } from "./lib/statsCache";
 import { canonicalId, canonicalTitle } from "./lib/titleIds";
+import { settleAsks } from "./lib/asks";
 import { isTitleId } from "../shared/ids";
 
 const FINISHED_RATIO = 0.93;
@@ -48,6 +49,8 @@ export const save = mutation({
     } else if (!finished && viewing && ["plantowatch", "hold", "dropped"].includes(viewing.state))
       // A movie stays in Plan to watch and the Simkl watchlist: Simkl has no Watching for movies.
       await changeStatus(ctx, profile, item, "watching");
+    // Most films have no status row, so finishing one doesn't always go through changeStatus.
+    if (finished && !existing?.finished && media.type === "movie") await settleAsks(ctx, profile, item.id);
     // Finished here: it goes to Simkl's history with the next batch, if this profile connected it.
     // A movie has no episodes to number, so it goes to Simkl as the entry it's tracked as.
     if (finished && !existing?.finished && !rewatching)

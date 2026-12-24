@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useNavigate } from "react-router";
-import { BookmarkSimpleIcon, CheckCircleIcon, InfoIcon, LinkIcon, PlayIcon, StarIcon, UsersThreeIcon } from "@phosphor-icons/react";
+import { BookmarkSimpleIcon, CheckCircleIcon, HandPointingIcon, InfoIcon, LinkIcon, PlayIcon, StarIcon, UsersThreeIcon } from "@phosphor-icons/react";
 import { useRate, useRating, useSaved, useSetSaved, useSetStatus, useWatchStatus } from "../../data/mine";
 import { useDismiss } from "../../ui/dismiss";
 import { Grow } from "../../ui/grow";
 import { toast } from "../../ui/toast";
 import { useOpenStartParty, useParty } from "../party";
 import { usePlayTitle, useSuggest, useTitleTarget } from "../play";
+import { useAskChoice } from "./askChoice";
 import { RatingEditor } from "./taste";
 import type { StatusItem } from "./watchStatus";
 
@@ -71,6 +72,7 @@ function Panel({ item, to, point, open, focusBack, pressed, onClose, onClosed, o
   const party = useParty();
   const suggest = useSuggest();
   const openStartParty = useOpenStartParty();
+  const ask = useAskChoice(item);
   const [rateOpen, setRateOpen] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
   const menu = useRef<HTMLDivElement>(null);
@@ -157,6 +159,7 @@ function Panel({ item, to, point, open, focusBack, pressed, onClose, onClosed, o
         ) : party.status === "idle" && (
           <Item icon={<UsersThreeIcon />} onClick={choose(async () => suggest((await target(item.type, item.id)).media), "Couldn't load that title. Try again.")}>Suggest to the party</Item>
         )}
+        {ask && <Item icon={<HandPointingIcon />} onClick={choose(ask.onSelect, "Couldn't load that title. Try again.")}>{ask.label}</Item>}
         <Item icon={<LinkIcon />} onClick={choose(async () => { await navigator.clipboard.writeText(new URL(to, location.origin).href); toast("Link copied"); }, "Couldn't copy the link.")}>Copy link</Item>
         {extra && <>
           <div role="separator" className="mx-3 my-1 h-px bg-line" />

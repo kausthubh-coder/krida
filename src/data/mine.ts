@@ -93,9 +93,14 @@ export function MineProvider({ children }: { children: ReactNode }) {
   return createElement(MineContext.Provider, { value: store }, children);
 }
 
-function useEntry<T>(id: string, pick: (entry: Entry) => T): T | undefined {
+function useMineStore() {
   const store = useContext(MineContext);
   if (!store) throw new Error("useMine outside MineProvider");
+  return store;
+}
+
+function useEntry<T>(id: string, pick: (entry: Entry) => T): T | undefined {
+  const store = useMineStore();
   const subscribe = useCallback((listener: () => void) => store.subscribe(id, listener), [store, id]);
   return useSyncExternalStore(subscribe, () => {
     const entry = store.get(id);
@@ -106,6 +111,20 @@ function useEntry<T>(id: string, pick: (entry: Entry) => T): T | undefined {
 export const useSaved = (id: string): boolean | undefined => useEntry(id, (entry) => entry.saved);
 export const useRating = (id: string): number | null | undefined => useEntry(id, (entry) => entry.rating);
 export const useWatchStatus = (id: string): WatchStatus | null | undefined => useEntry(id, (entry) => entry.status);
+
+/** Which of these titles you're done with, Watched or Dropped, for a row that leaves them out. */
+export function useDoneWith(ids: string[]): ReadonlySet<string> {
+  const store = useMineStore();
+  // As text, so the same titles are the same value from one render to the next.
+  const key = ids.join(" ");
+  const subscribe = useCallback((listener: () => void) => {
+    const stops = key.split(" ").map((id) => store.subscribe(id, listener));
+    return () => stops.forEach((stop) => stop());
+  }, [store, key]);
+  const done = useSyncExternalStore(subscribe, () =>
+    key.split(" ").filter((id) => ["completed", "dropped"].includes(store.get(id)?.status ?? "")).join(" "));
+  return useMemo(() => new Set(done.split(" ")), [done]);
+}
 
 type Title = { id: string; type: "movie" | "series"; name: string; poster?: string; year?: string };
 

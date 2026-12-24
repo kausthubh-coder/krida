@@ -6,6 +6,7 @@ import type { PersonalRow } from "../../../convex/recs";
 import { useCatalogRows, type RecItem, type ShownRow } from "../../data/api";
 import { useStored, useStoredQuery } from "../../data/stored";
 import { useTables, type Tables } from "../../data/sync";
+import type { AskCard } from "./asks";
 
 type Personal = FunctionReturnType<typeof api.recs.rows>;
 
@@ -14,6 +15,8 @@ export type HomeRow = Omit<PersonalRow, "style"> & {
   /** When a catalog row was last fetched, for "Updated 3 h ago". */
   updatedAt?: number;
   items: RecItem[];
+  /** "For you and…" once its friend's asks are in: the cards to show instead of `items` (asks.ts). */
+  cards?: AskCard[];
 };
 export type HomeData = Omit<Personal, "rows" | "taste"> & {
   rows: HomeRow[];

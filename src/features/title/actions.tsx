@@ -1,6 +1,7 @@
 import { useContext } from "react";
 import { useRate, useRating } from "../../data/mine";
 import { CardPlace } from "../../ui/longPress";
+import { AskChoice } from "./askChoice";
 import { RateMenu } from "./taste";
 import { ListButton, StatusButton, type StatusItem } from "./watchStatus";
 import { CardSuggest } from "../party";
@@ -16,6 +17,7 @@ export function CardActions({ item, undo }: { item: StatusItem; undo?: boolean }
       <ListButton item={item} variant="secondary" />
       <RateMenu variant="secondary" item={item} value={rating ?? null} loading={rating === undefined} onChange={onChange} />
       <CardSuggest item={item} />
+      <AskChoice item={item} />
     </>;
   return <>
     <CardSuggest item={item} />

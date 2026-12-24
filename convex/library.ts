@@ -14,6 +14,7 @@ import { viewingStateValidator } from "./schema";
 import { simklListFor, syncableStatus, titleStatus, type WatchStatus } from "./lib/watchStatus";
 import { canonicalTitle, titleIds } from "./lib/titleIds";
 import { mergeTitle } from "./lib/mergeTitle";
+import { settleAsks } from "./lib/asks";
 import { assertTitleId } from "./lib/titleIds";
 
 const statusItemValidator = v.object({ id: v.string(), type: v.union(v.literal("movie"), v.literal("series")),
@@ -32,6 +33,7 @@ async function writeViewing(ctx: MutationCtx, profileId: Id<"profiles">, item: S
 export async function changeStatus(ctx: MutationCtx, me: Doc<"profiles">, item: StatusItem, state: WatchStatus, addedAt?: number) {
   await invalidateStats(ctx, me._id);
   await writeViewing(ctx, me._id, item, state);
+  if (state === "completed") await settleAsks(ctx, me, item.id);
   // When Simkl has no list for this status, Plan to watch stays as it is and follows Simkl's nearest list.
   const syncable = syncableStatus(item.type, item.id, state);
   if (syncable) {

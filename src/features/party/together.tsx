@@ -3,6 +3,7 @@ import { useQuery } from "convex-helpers/react/cache/hooks";
 import { CheckIcon, UsersThreeIcon } from "@phosphor-icons/react";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
+import { useAsks, useSetAsk } from "../../data/asks";
 import { useAuthed } from "../../data/session";
 import { art } from "../../data/cinemeta";
 import { episodeLabel } from "../../ui/format";
@@ -32,6 +33,10 @@ export function StartPartySheet({
   const others = (profiles ?? []).filter((p) => !p.temporary && p._id !== me._id);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
+  const setAsk = useSetAsk();
+  // The ticked people an ask can go to, which leaves out shared profiles.
+  const toAsk = (useAsks() ?? []).filter((a) => picked.has(a.friend._id)).map(({ friend, titles }) =>
+    ({ ...friend, them: titles.some((t) => t.id === media?.imdbId && t.them) }));
 
   useEffect(() => {
     if (open) setPicked(new Set(others.filter(o => !o.sharedViewer && !o.managed).map(o => o._id)));
@@ -55,24 +60,39 @@ export function StartPartySheet({
           : "Pick something together with the Party panel open. It starts when you’re all in."
       }
       footer={
-        <Button
-          variant="primary"
-          size="lg"
-          className="w-full"
-          loading={busy}
-          icon={<UsersThreeIcon weight="bold" />}
-          onClick={async () => {
-            setBusy(true);
-            // A start that fails keeps the sheet open, with the button ready to try again.
-            try {
-              if (await onStart(others.filter((o) => picked.has(o._id)).map((o) => o._id))) onClose();
-            } finally {
-              setBusy(false);
-            }
-          }}
-        >
-          <span className="truncate">{label}</span>
-        </Button>
+        <div className="flex flex-col gap-1">
+          <Button
+            variant="primary"
+            size="lg"
+            className="w-full"
+            loading={busy}
+            icon={<UsersThreeIcon weight="bold" />}
+            onClick={async () => {
+              setBusy(true);
+              // A start that fails keeps the sheet open, with the button ready to try again.
+              try {
+                if (await onStart(others.filter((o) => picked.has(o._id)).map((o) => o._id))) onClose();
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            <span className="truncate">{label}</span>
+          </Button>
+          {media && !me.temporary && !me.sharedViewer && (
+            <Button
+              variant="ghost"
+              className="w-full"
+              disabled={!toAsk.length}
+              onClick={() => {
+                onClose();
+                void setAsk({ id: media.imdbId, type: media.type, name: media.name, poster: media.poster, year: media.year }, toAsk, "in", "sheet");
+              }}
+            >
+              Ask for another night
+            </Button>
+          )}
+        </div>
       }
     >
       <div className="flex flex-col gap-6">

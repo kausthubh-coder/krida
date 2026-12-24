@@ -16,7 +16,11 @@ import { usePartyEntry } from "../party";
 import { Art, ART_FALLBACK } from "../../ui/artwork";
 import { itemMeta, scoreSource } from "../../ui/scores";
 import { CardActions, CardMenu } from "../title";
+import { useLongPress } from "../../ui/longPress";
+import { Peek } from "../../ui/peek";
 import { POSTER_WIDTH, Rail } from "../../ui/rail";
+import { AskButton } from "./askButton";
+import type { AskState } from "./asks";
 import { Avatar, cx, IconButton } from "../../ui/ui";
 import { useNow } from "../../ui/clock";
 import type { HomeRow, Person, ProgressRow, RowItem, Seed } from "./Home";
@@ -71,9 +75,9 @@ export function HomeRail({ row }: { row: HomeRow }) {
   if (row.key.startsWith("together"))
     return (
       <Rail title={row.title} subtitle={subtitle} action={<PartyAction />} itemWidth="w-[80vw] sm:w-(--wide-w)">
-        {row.items.map((item) => (
-          <TogetherCard key={item.id} item={item} people={row.people} />
-        ))}
+        {row.cards
+          ? row.cards.map(({ item, state }) => <TogetherCard key={item.id} item={item} people={row.people} ask={state} />)
+          : row.items.map((item) => <TogetherCard key={item.id} item={item} people={row.people} />)}
       </Rail>
     );
   // "Because you loved X" opens with X itself, which carries the row's title.
@@ -230,13 +234,25 @@ function Top10Card({ item, rank }: { item: RowItem; rank: number }) {
   );
 }
 
-/** "For you and…": a wide backdrop with the title's logo and both of you on it. */
-function TogetherCard({ item, people }: { item: RowItem; people?: Person[] }) {
-  const meta = itemMeta(item);
+/**
+ * "For you and…": a wide backdrop with the title's logo. `ask` is where the two of you stand with it: a face on the card is
+ * someone who's in, with what you can do about it beside them. Without it (no asks to show), both of you are on it.
+ */
+function TogetherCard({ item, people, ask }: { item: RowItem; people?: Person[]; ask?: AskState }) {
+  const to = `/title/${item.type}/${item.id}`;
+  const playTitle = usePlayTitle();
+  const [peeking, setPeeking] = useState<boolean>();
+  const longPress = useLongPress(() => setPeeking(true));
+  const [me, friend] = people ?? [];
+  const meta = ask === "both" ? "You’re both in"
+    : ask === "waitingForYou" ? `${friend.name} wants to watch this`
+      : ask === "waitingForThem" ? `You’re in. Waiting for ${friend.name}` : itemMeta(item);
+  const faces = ask === "waitingForYou" ? [friend] : ask === "waitingForThem" ? [me] : ask === "none" ? [] : people ?? [];
   return (
-    <CardMenu item={item} to={`/title/${item.type}/${item.id}`}>
-    <div data-card className="group/card relative min-w-0 transition-transform duration-100 ease-out has-[>a:active]:scale-[0.985]">
-      <Link to={`/title/${item.type}/${item.id}`} className="flex min-w-0 flex-col gap-2 rounded-card outline-offset-4">
+    <>
+    <CardMenu item={item} to={to}>
+    <div data-card className="group/card relative min-w-0 transition-transform duration-100 ease-out has-[>a:active]:scale-[0.985]" {...longPress}>
+      <Link to={to} className="flex min-w-0 flex-col gap-2 rounded-card outline-offset-4">
         <div className="relative">
           {/* No fallback title: the logo slot sets the name when the art is missing. */}
           <Art
@@ -246,21 +262,27 @@ function TogetherCard({ item, people }: { item: RowItem; people?: Person[] }) {
           />
           <div aria-hidden className="absolute inset-0 rounded-card bg-linear-to-t from-black/80 to-transparent to-60%" />
           <CardLogo item={item} />
-          {people && (
-            <span className="absolute right-3 bottom-3 flex -space-x-1.5">
-              {people.map((p) => (
-                <Avatar key={p._id} name={p.name} hue={p.hue} size={26} ring />
-              ))}
-            </span>
-          )}
         </div>
         <div className="min-w-0 px-0.5">
           <p className="truncate text-body font-medium text-fg" title={item.name}>
             {item.name}
           </p>
-          {meta && <p className="truncate text-caption text-fg-faint">{meta}</p>}
+          {meta && <p className={cx("truncate text-caption", ask === "both" || ask === "waitingForYou" ? "text-fg" : "text-fg-faint")}>{meta}</p>}
         </div>
       </Link>
+      {/* Over the picture and outside the link, so pressing its button doesn't open the title. */}
+      <div className="pointer-events-none absolute inset-x-0 top-0 aspect-video">
+        <div className="absolute right-3 bottom-3 flex items-center gap-2">
+          {faces.length > 0 && (
+            <span className="flex -space-x-1.5">
+              {faces.map((p) => (
+                <Avatar key={p._id} name={p.name} hue={p.hue} size={26} ring />
+              ))}
+            </span>
+          )}
+          {ask && <span className="pointer-events-auto flex empty:hidden"><AskButton item={item} friend={friend} state={ask} /></span>}
+        </div>
+      </div>
       {/* Like a poster's: shown while hovered, while a key has focus inside, and while a menu is open. Touch
           screens leave them to the title page, so they don't sit on every logo. */}
       <div
@@ -276,6 +298,21 @@ function TogetherCard({ item, people }: { item: RowItem; people?: Person[] }) {
       </div>
     </div>
     </CardMenu>
+    {peeking !== undefined && (
+      <Peek
+        open={peeking}
+        onClose={() => setPeeking(false)}
+        to={to}
+        title={item.name}
+        poster={item.poster ?? art.poster(item.id)}
+        titleId={item.id}
+        facts={meta}
+        score={scoreSource(item)}
+        actions={<CardActions item={item} />}
+        onPlay={() => playTitle(item.type, item.id)}
+      />
+    )}
+    </>
   );
 }
 

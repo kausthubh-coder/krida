@@ -321,6 +321,14 @@ export default defineSchema({
     syncedAt: v.optional(v.number()),
   }).index("by_profile", ["profileId"]).index("by_title", ["profileId", "id"]),
 
+  // One profile's answer about watching a title with a friend another night (asks.ts). Both rows "in": they're both in.
+  asks: defineTable({
+    profileId: v.id("profiles"), withId: v.id("profiles"),
+    id: v.string(), type: v.union(v.literal("movie"), v.literal("series")),
+    name: v.string(), poster: v.optional(v.string()), year: v.optional(v.string()),
+    state: v.union(v.literal("in"), v.literal("no")), at: v.number(),
+  }).index("by_profile", ["profileId", "at"]).index("by_with", ["withId", "at"]).index("by_title", ["profileId", "id"]),
+
   // A profile's own tracker account. Tokens never leave the server.
   connections: defineTable({
     profileId: v.id("profiles"),

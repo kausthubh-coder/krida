@@ -1,7 +1,10 @@
 import { useMemo, useState } from "react";
 import type { Doc } from "../../../convex/_generated/dataModel";
+import { useAsks } from "../../data/asks";
+import { useDoneWith } from "../../data/mine";
 import { useAuthed } from "../../data/session";
 import { useReadyTiming } from "../../data/telemetry";
+import { askRows } from "./asks";
 import { orderRows } from "./homeRows";
 import { useHome, type HomeData } from "./useHome";
 import { useContinueWatching, useMyList } from "../../data/rows";
@@ -31,6 +34,9 @@ export function Home() {
   const continueRows = useContinueWatching();
   const myList = useMyList();
   const slides = useMemo(() => buildSlides(continueRows, home), [continueRows, home]);
+  // Home doesn't wait for the asks: until they're here, "For you and…" shows its picks as they are.
+  const asks = useAsks();
+  const done = useDoneWith(useMemo(() => (asks ?? []).flatMap((a) => a.titles.map((t) => t.id)), [asks]));
   useReadyTiming("home", !!home && slides !== undefined);
 
   const rows = useMemo(() => {
@@ -52,10 +58,10 @@ export function Home() {
         key: "mylist",
         node: <MyListRail items={myList} />,
       });
-    for (const row of home.rows) all.push({ key: row.key, node: <HomeRail row={row} /> });
+    for (const row of asks ? askRows(home.rows, asks, me, (id) => done.has(id)) : home.rows) all.push({ key: row.key, node: <HomeRail row={row} /> });
     for (const row of home.friends) all.push({ key: row.key, node: <FriendRail title={row.title} items={row.items} /> });
     return orderRows(all, home.order, home.hidden);
-  }, [home, continueRows, myList]);
+  }, [home, continueRows, myList, asks, done, me]);
 
   return (
     <main className="flex flex-col gap-8 pb-16 md:gap-10">
