@@ -17,6 +17,9 @@ import { type Slide, resumeTarget, useResume } from "./slides";
 
 const SLIDE_SECONDS = 9;
 
+// The line over a slide's logo comes in with it: the logo's height decides where it sits.
+const EYEBROW = "text-caption font-semibold tracking-[0.08em] text-fg-muted uppercase has-[+[data-sizing]]:invisible";
+
 // A slide rests this long on its backdrop before its trailer starts loading.
 const HERO_TRAILER_DELAY_MS = 2500;
 
@@ -107,7 +110,8 @@ export function Hero({ slides }: { slides: Slide[] }) {
         <div aria-hidden className="absolute inset-x-0 top-0 -z-10 h-32 bg-linear-to-b from-page/60 to-transparent md:hidden" />
       </div>
 
-      <div className="flex w-full items-end gap-6 px-5 pt-32 pb-5 md:px-12 md:pb-12 short:pt-16 short:pb-6">
+      {/* As tall as the banner, with its lines at the bottom: a slide whose logo is still loading doesn't move the block. */}
+      <div className="flex w-full items-end gap-6 self-stretch px-5 pt-32 pb-5 md:px-12 md:pb-12 short:pt-16 short:pb-6">
         <AnimatePresence mode="wait" initial={false}>
           {/* The wrapper only moves. The fade is a variable each line and each button applies to itself: opacity
               on an ancestor would hide the backdrop from the glass buttons until the fade ended. */}
@@ -116,7 +120,7 @@ export function Hero({ slides }: { slides: Slide[] }) {
             initial={{ "--fade": 0, y: 8 }}
             animate={{ "--fade": 1, y: 0, transition: { duration: 0.32, ease: [0.23, 1, 0.32, 1] } }}
             exit={{ "--fade": 0, transition: { duration: 0.14, ease: "easeIn" } }}
-            className="flex w-full max-w-2xl flex-col gap-3 max-md:items-center max-md:text-center md:gap-4 short:gap-3 [&>*:not([data-actions])]:opacity-(--fade) [&>[data-actions]>*]:opacity-(--fade)"
+            className="flex w-full max-w-2xl flex-col justify-end gap-3 self-stretch max-md:items-center max-md:text-center md:gap-4 short:gap-3 [&>*:not([data-actions])]:opacity-(--fade) [&>[data-actions]>*]:opacity-(--fade)"
             aria-live="polite"
           >
             {current.kind === "resume" ? <ResumeContent row={current.row} /> : <TitleContent item={current.item} eyebrow={current.eyebrow} />}
@@ -209,7 +213,7 @@ function ResumeContent({ row }: { row: ProgressRow }) {
   const label = m.type === "series" ? [episodeLabel(m.season, m.episode), m.episodeTitle].filter(Boolean).join(" · ") : m.year;
   return (
     <>
-      <p className="text-caption font-semibold tracking-[0.08em] text-fg-muted uppercase">
+      <p className={EYEBROW}>
         {row.finished ? "Up next" : "Continue watching"}
       </p>
       <TitleArt imdbId={m.imdbId} name={m.name} logo={m.logo} />
@@ -253,7 +257,7 @@ function TitleContent({ item, eyebrow }: { item: RowItem; eyebrow: string }) {
   const facts = [item.year, ...item.genres.slice(0, 2)].filter(Boolean);
   return (
     <>
-      <p className="text-caption font-semibold tracking-[0.08em] text-fg-muted uppercase">{eyebrow}</p>
+      <p className={EYEBROW}>{eyebrow}</p>
       <TitleArt imdbId={item.id} name={item.name} logo={item.logo} />
       <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-body text-fg-muted">
         {cardScores(scoreSource(item)).slice(0, 4).map((s) => (

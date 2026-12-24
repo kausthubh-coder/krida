@@ -238,7 +238,7 @@ function TitleView({ meta, filling }: { meta: Meta; filling: boolean }) {
           <div aria-hidden className="absolute inset-x-0 top-0 -z-10 h-28 bg-linear-to-b from-page/50 to-transparent md:hidden" />
         </div>
 
-        <div className="flex w-full max-w-3xl flex-col gap-4 px-5 pt-32 pb-8 max-md:items-center max-md:text-center md:px-12 short:gap-3 short:pt-20 max-md:[&_img]:object-center">
+        <div className="flex w-full max-w-3xl flex-col justify-end gap-4 self-stretch px-5 pt-32 pb-8 max-md:items-center max-md:text-center md:px-12 short:gap-3 short:pt-20 max-md:[&_img]:object-center">
           <TitleArt imdbId={meta.id} name={meta.name} logo={meta.logo} size="page" />
           <div className="flex flex-col gap-2 max-md:items-center max-md:*:justify-center md:gap-3">
             <Facts meta={meta} certification={info?.certification ?? undefined} />
