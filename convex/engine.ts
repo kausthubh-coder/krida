@@ -7,6 +7,7 @@ import { createStream, fetchSegments, NotOnTorbox, onceListed, resolveToTorbox, 
 import { parseSource, pending } from "./lib/parse";
 import { contextFor, languageFor, rankSources, sourceKey, type RankContext, type Screen } from "./lib/rank";
 import { sha256 } from "./lib/auth";
+import { primeStream } from "./lib/hls";
 import { showNamesOf } from "./lib/titleNames";
 import { listKey, loadSources } from "./sources";
 import { bingeFor } from "./lib/rooms";
@@ -20,8 +21,11 @@ type Viewer = { audioLang?: string; subLang?: string; screen?: Screen; binge?: s
 type Choice = { index?: number; key?: string };
 
 const AUTO_TRIES = 4;
-/** A prepared stream stays good to start from for this long (expired TorBox sessions are refreshed). */
-const WARM_TTL_MS = 3 * 60 * 60 * 1000;
+/**
+ * A prepared stream stays good to start from for this long. TorBox's session for it may have run out by then: the
+ * browser's playlist starts a new one (lib/hls.ts), and Krida's apps play the file itself, which needs none.
+ */
+const WARM_TTL_MS = 24 * 60 * 60 * 1000;
 /**
  * After that, its file is restarted with one TorBox call instead of being searched for again. TorBox keeps a file
  * for 30 days after it was last downloaded, so streams not started in that time are dropped (`sweep`).
@@ -125,6 +129,9 @@ function rankContext(media: Media, { audioLang, subLang, screen }: Viewer): Rank
     audioLang, subLang, screen,
   };
 }
+
+/** Whether the film plays from TorBox's HLS stream, as in browsers. Krida's apps and Samsung TVs play the file itself. */
+const playsHls = ({ screen }: Viewer) => screen !== "app" && screen !== "samsung";
 
 class Superseded extends Error {}
 
@@ -292,7 +299,7 @@ export const prepare = internalAction({
     // The screens in the room: SDR if anyone's is (see rooms.screenFor).
     screen: v.optional(playbackScreenValidator),
   },
-  handler: async (ctx, { roomId, jobId, index, key, screen }) => {
+  handler: async (ctx, { roomId, jobId, index, key, startAt, screen }) => {
     const room = await ctx.runQuery(internal.rooms.getInternal, { roomId });
     if (!room || room.jobId !== jobId || !room.media) return;
     const media = room.media;
@@ -324,6 +331,8 @@ export const prepare = internalAction({
         source: stream.source ?? { addon: "Source" },
         picked,
       });
+      // While the page opens its player.
+      const primed = playsHls(viewer) ? primeStream(ctx, stream, viewer.audioLang, startAt) : undefined;
       if (warm) {
         console.log(`prepared ${media.videoId} from a warm stream`);
         // Skip times may have been added to IntroDB since this was prepared. Asked once the room is ready: the picture
@@ -336,6 +345,7 @@ export const prepare = internalAction({
           outro: segments.outro,
         }).catch(() => {}); // The film is already playing: skip times that couldn't be kept don't stop it.
       }
+      await primed;
       const { addon, resolution, size } = stream.source ?? {};
       await track("play_build", { ...facts(), outcome: warm ? "warm" : "built", addon, resolution, size }, room.requestedBy);
     } catch (error) {
@@ -365,11 +375,27 @@ export const warm = internalAction({
   args: { media: mediaValidator, profileId: v.optional(v.id("profiles")), screen: v.optional(playbackScreenValidator), binge: v.optional(v.string()) },
   handler: async (ctx, { media, profileId, screen, binge }) => {
     try {
-      await sharedStream(ctx, media, await viewerOf(ctx, profileId, screen, binge));
+      const viewer = await viewerOf(ctx, profileId, screen, binge);
+      const ready = await sharedStream(ctx, media, viewer);
+      if (!ready || !playsHls(viewer)) return;
+      const startAt = profileId ? await ctx.runQuery(internal.engine.resumeAt, { profileId, videoId: media.videoId }) : 0;
+      await primeStream(ctx, ready.stream, viewer.audioLang, startAt);
     } catch (error) {
       // Nothing waits on a warm-up; the real request will try again and report any problem.
       console.warn(`warm ${media.videoId} failed`, error instanceof Error ? error.message : error);
     }
+  },
+});
+
+/** Where Play starts this for a profile: where they left it, or the beginning once finished. */
+export const resumeAt = internalQuery({
+  args: { profileId: v.id("profiles"), videoId: v.string() },
+  handler: async (ctx, { profileId, videoId }): Promise<number> => {
+    const row = await ctx.db
+      .query("progress")
+      .withIndex("by_profile_video", (q) => q.eq("profileId", profileId).eq("media.videoId", videoId))
+      .first();
+    return row && !row.finished && row.position > 5 ? row.position : 0;
   },
 });
 
