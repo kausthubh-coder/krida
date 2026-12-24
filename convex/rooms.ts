@@ -6,7 +6,7 @@ import { internal } from "./_generated/api";
 import { publicProfile, randomHex, requireProfile } from "./lib/auth";
 import { mediaValidator, screenValidator, sourceFallbackValidator, sourceSummaryValidator, suggestionValidator, youtubeUploadValidator } from "./schema";
 import { INVITE_TTL_MS } from "./invites";
-import { AWAY_LEAVE_MS, CLOSE_GRACE_MS, IDLE_CLOSE_MS, PARTY_TTL_MS, SUGGESTION_LIMIT, SWITCH_TTL_MS, backToSoloIfAlone, bookSweep, closeRoom, currentPosition, event, getRoomOrThrow, bingeFor, guestOnly, isGuest, leaveOtherParties, maybeStart, mediaTitle, newRoom, passHost, startYouTube, pauseIfNobodyWatching, presentMembers, requireGuestRoom, requireMember, screenFor, startJob, upsertMember } from "./lib/rooms";
+import { AWAY_LEAVE_MS, CLOSE_GRACE_MS, IDLE_CLOSE_MS, PARTY_TTL_MS, SUGGESTION_LIMIT, SWITCH_TTL_MS, backToSoloIfAlone, bookSweep, closeRoom, currentPosition, event, fromTheRoomsPast, getRoomOrThrow, bingeFor, guestOnly, isGuest, leaveOtherParties, maybeStart, mediaTitle, newRoom, passHost, startYouTube, pauseIfNobodyWatching, presentMembers, requireGuestRoom, requireMember, screenFor, startJob, upsertMember } from "./lib/rooms";
 
 /** Press Play outside a party: a room just for you, which a friend can still join. */
 export const create = mutation({
@@ -365,6 +365,7 @@ export const control = mutation({
     const room = await getRoomOrThrow(ctx, roomId);
     await requireMember(ctx, roomId, profile._id);
     if (videoId !== undefined && (videoId !== room.media?.videoId || room.status !== "ready")) return;
+    if (await fromTheRoomsPast(ctx, room, profile._id, { action, position, at })) return;
     const now = Date.now();
     await ctx.db.patch(roomId, {
       lastActiveAt: now,
