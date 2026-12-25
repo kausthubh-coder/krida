@@ -1,7 +1,8 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { constants, cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 /**
  * Stand-ins for AIOStreams, TorBox and IntroDB, so a walk can press Play on a local backend without the owner's keys.
@@ -14,16 +15,15 @@ import { join } from "node:path";
 export type Providers = { url: string; env: Record<string, string>; stop: () => Promise<void> };
 
 /**
- * A one-minute test picture with a tone, cut into HLS segments, and the same as an MKV file, made once in `dir`.
+ * A one-minute test picture with a tone, cut into HLS segments, and the same as an MKV file, in `dir`.
  * Beside them, letterbox.mkv: a minute and a half of a 2.39:1 film stored in a 1080p frame with black bars built in,
  * as many 4K files are, for the app's trimming of them (scripts/e2e-desktop.ts). It opens with a logo on black; from
  * 0:12 a shot lit only across its middle, between dark sky and ground, in a film's shape (2.76:1); then a fade in from
  * 0:26. It's bright from 0:30, apart from a dark scene from 1:10 to 1:16.
  */
-export function testVideo(dir: string) {
+function makeTestVideos(dir: string) {
   mkdirSync(dir, { recursive: true });
   const make = (out: string, args: string[]) => {
-    if (existsSync(join(dir, out))) return;
     const r = spawnSync("ffmpeg", ["-y", "-loglevel", "error", ...args, join(dir, out)], { encoding: "utf8" });
     if (r.status !== 0) throw new Error(`ffmpeg couldn't make the test video (is it installed?): ${r.stderr ?? r.error}`);
   };
@@ -77,6 +77,40 @@ export function testVideo(dir: string) {
     "-c:v", "libx264", "-preset", "veryfast", "-crf", "26", "-pix_fmt", "yuv420p", "-g", "48",
     "-c:a", "aac", "-b:a", "64k", "-f", "matroska",
   ]);
+}
+
+const repo = join(import.meta.dirname, "../..");
+
+/** The main checkout's .artifacts, which outlives any one worktree. This checkout's own when git can't say. */
+function mainArtifacts() {
+  const git = spawnSync("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], { cwd: repo, encoding: "utf8" });
+  return join(git.status === 0 ? dirname(git.stdout.trim()) : repo, ".artifacts");
+}
+
+/**
+ * Puts the test videos in `dir`. They're encoded once per machine, in the main checkout's .artifacts/test-videos/, and
+ * copied from there (a clone that takes no space where the file system can), so a new worktree doesn't encode eight
+ * minutes of video again. A changed recipe gets a new folder, named after the source of makeTestVideos.
+ */
+export function testVideo(dir: string, store = join(mainArtifacts(), "test-videos"), encode = makeTestVideos) {
+  const recipe = createHash("sha1").update(encode.toString()).digest("hex").slice(0, 12);
+  const stamp = join(dir, "recipe");
+  if (existsSync(stamp) && readFileSync(stamp, "utf8") === recipe) return;
+  const made = join(store, recipe);
+  if (!existsSync(made)) {
+    // Made beside and renamed when whole, so a stopped run never leaves half a video for the next one.
+    const partial = `${made}.${process.pid}.partial`;
+    try {
+      encode(partial);
+      renameSync(partial, made);
+    } catch (error) {
+      rmSync(partial, { recursive: true, force: true });
+      // Another worktree finished the same videos first.
+      if (!existsSync(made)) throw error;
+    }
+  }
+  cpSync(made, dir, { recursive: true, mode: constants.COPYFILE_FICLONE });
+  writeFileSync(stamp, recipe);
 }
 
 const SOURCES = [
