@@ -18,7 +18,7 @@ const s = qaSession();
 const [pa, pb] = s.profiles;
 const key = process.env.TMDB_API_KEY ?? parseEnv(readFileSync(".env.local", "utf8")).TMDB_API_KEY;
 if (!key) throw new Error("Set TMDB_API_KEY (or put it in .env.local): the backend asks TMDB for the film's length.");
-setBackendEnv(s.tree, ".qa/backend", { TMDB_API_KEY: key });
+await setBackendEnv(".qa/backend", { TMDB_API_KEY: key });
 // Every source list comes back empty: nothing on TorBox, nothing to download.
 writeFileSync(FAULT_FILE, "no-sources");
 const GODAVARI = "tt0813548";
