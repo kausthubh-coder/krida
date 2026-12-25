@@ -26,7 +26,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   // Fail checks before changing either backend.
   run("scripts/vercel-build.test.mjs", []);
   run("node_modules/vitest/vitest.mjs", ["run"]);
-  run("node_modules/typescript/bin/tsc", ["-p", "tsconfig.test.json", "--noEmit"]);
+  run("node_modules/@typescript/native/bin/tsc", ["-p", "tsconfig.test.json", "--noEmit"]);
   run("node_modules/convex/bin/main.js", args);
   if (process.env.VERCEL_ENV === "preview") {
     // --preview-run only seeds a newly claimed backend. Also repair a retried first build.
