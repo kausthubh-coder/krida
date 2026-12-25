@@ -9,7 +9,7 @@ Each checkout runs alone: its own `node_modules`, its own dev port, and its own 
 
 ## Setup and doctor
 
-- `npm run setup` copies `.env.local` from the main checkout (dev values only; with nothing to copy, as in a cloud session, it writes one naming the dev URLs and no keys), runs `npm ci` when needed, picks ports, creates the backend, links `.claude/skills` to `.agents/skills`, then runs the doctor. Rerun it any time; with nothing missing it takes about 15 seconds, most of it the doctor.
+- `npm run setup` copies `.env.local` from the main checkout (dev values only; with nothing to copy, as in a cloud session, it writes one naming the dev URLs and no keys), fills in `node_modules` when it doesn't match the lockfile (cloned from another checkout on macOS, else `npm ci`), picks ports, creates the backend, links `.claude/skills` to `.agents/skills`, then runs the doctor. Rerun it any time; with nothing missing it takes about 15 seconds, most of it the doctor.
 - `npm run doctor` checks the same things without changing anything. Each FAIL line names its fix.
 - Healthy looks like every line PASS or INFO, ending with `Ready. npm run dev serves http://localhost:<port> on its own backend http://127.0.0.1:<port>.`
 
