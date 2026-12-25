@@ -267,6 +267,18 @@ export async function walk(base: string, profiles: Profile[], network: Network, 
     await host.page.getByRole("textbox", { name: "Message" }).fill("Ready when you are");
     await host.page.getByRole("button", { name: "Send", exact: true }).click();
     await guest.page.getByText("Ready when you are", { exact: true }).first().waitFor({ timeout: 30_000 });
+    // The message is on the page while the panel around it is still fading in, which takes seconds on a busy machine.
+    await guest.page.getByText("Ready when you are", { exact: true }).first().evaluate((text) => new Promise<void>((resolve, reject) => {
+      const until = Date.now() + 30_000;
+      const check = () => {
+        let el: Element | null = text;
+        while (el && getComputedStyle(el).opacity === "1") el = el.parentElement;
+        if (!el) resolve();
+        else if (Date.now() > until) reject(new Error("The party panel never finished fading in"));
+        else setTimeout(check, 100);
+      };
+      check();
+    }));
     await capture(guest, "party-guest-chat");
     await host.context.close();
     await guest.context.close();
