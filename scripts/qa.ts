@@ -12,7 +12,7 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isRunning, start, stopTree, waitFor, freePort } from "./lib/proc.ts";
 import { qaSession, SESSION_FILE, type QaSession } from "./lib/qa.ts";
-import { removeWorkDir, setBackendEnv, startLocalBackend } from "./regress/backend.ts";
+import { removeWorkDir, setBackendEnv, startLocalBackend, type Backend } from "./regress/backend.ts";
 import { providerEnv } from "./regress/providers.ts";
 import { seed } from "./regress/seed.ts";
 
@@ -28,19 +28,18 @@ if (command === "up") {
   }
   mkdirSync(dir, { recursive: true });
   console.log("Starting a local Convex backend with this checkout's functions…");
-  const backend = await startLocalBackend(repo, join(dir, "backend"), join(dir, "backend.log"));
+  // Stand-ins for AIOStreams, TorBox and IntroDB, so Play works with a one-minute test video. They start alongside the
+  // backend, and the dev server starts while the profiles are seeded: neither needs the other.
+  const providers = start(process.execPath, [join(repo, "scripts/regress/providers-server.ts"), join(repo, ".artifacts/regress/media")], {
+    cwd: repo, env: process.env, log: join(dir, "providers.log"),
+  });
+  const providersPid = providers.child.pid;
+  let backend: Backend | undefined;
   let vitePid: number | undefined;
-  let providersPid: number | undefined;
   try {
-    // Stand-ins for AIOStreams, TorBox and IntroDB, so Play works with a one-minute test video.
-    const providers = start(process.execPath, [join(repo, "scripts/regress/providers-server.ts"), join(repo, ".artifacts/regress/media")], {
-      cwd: repo, env: process.env, log: join(dir, "providers.log"),
-    });
-    providersPid = providers.child.pid;
+    backend = await startLocalBackend(repo, join(dir, "backend"), join(dir, "backend.log"));
     await waitFor("the stand-in providers", () => providers.output().includes("providers http"), 120_000, providers);
     const standIns = providerEnv(/providers (\S+)/.exec(providers.output())![1]);
-    setBackendEnv(repo, join(dir, "backend"), standIns);
-    const profiles = await seed(backend.url, backend.adminKey, process.argv.includes("--shared-viewers"));
     const port = Number(process.env.PORT) || await freePort();
     const vite = start(process.execPath, [join(repo, "scripts/regress/vite-server.ts")], {
       cwd: repo,
@@ -52,6 +51,8 @@ if (command === "up") {
       log: join(dir, "vite.log"),
     });
     vitePid = vite.child.pid;
+    await setBackendEnv(join(dir, "backend"), standIns);
+    const profiles = await seed(backend.url, backend.adminKey, process.argv.includes("--shared-viewers"));
     await waitFor("the dev server", () => vite.output().includes("ready http"), 60_000, vite);
     const session: QaSession = { url: `http://127.0.0.1:${port}`, convexUrl: backend.url, siteUrl: backend.siteUrl, profiles, pids: { backend: backend.pid, vite: vitePid, providers: providersPid }, tree: repo };
     writeFileSync(SESSION_FILE, `${JSON.stringify(session, null, 2)}\n`);
@@ -61,7 +62,7 @@ if (command === "up") {
   } catch (error) {
     stopTree(vitePid);
     stopTree(providersPid);
-    backend.stop();
+    backend?.stop();
     throw error;
   }
 } else if (command === "down") {
