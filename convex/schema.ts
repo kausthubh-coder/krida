@@ -1,5 +1,6 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
+import { pageTitleValidator } from "./lib/publicPage";
 import { statsValidator, storyValidator } from "./lib/statsShape";
 
 /** A YouTube upload of a film: what plays, and whose channel it's on. */
@@ -236,7 +237,13 @@ export default defineSchema({
     prepare: v.optional(v.boolean()),
     recsJobId: v.optional(v.id("_scheduled_functions")),
     expiresAt: v.optional(v.number()),
-  }).index("by_account", ["account"]).index("by_name", ["name"]),
+    // Its public page (publicProfiles.ts): the end of its link, kept once given, and whether the page is on. Unset means off.
+    handle: v.optional(v.string()),
+    isPublic: v.optional(v.boolean()),
+  }).index("by_account", ["account"]).index("by_name", ["name"]).index("by_handle", ["handle"]),
+
+  // What each public page shows, built from the profile's history. Only while the page is on.
+  publicPages: defineTable({ profileId: v.id("profiles"), titles: v.array(pageTitleValidator) }).index("by_profile", ["profileId"]),
 
   temporaryInvites: defineTable({
     roomId: v.id("rooms"),

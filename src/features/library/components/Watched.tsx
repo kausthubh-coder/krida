@@ -2,13 +2,15 @@ import { useState, type ReactNode } from "react";
 import { BookmarkSimpleIcon, CheckCircleIcon, MagnifyingGlassIcon, StarIcon } from "@phosphor-icons/react";
 import type { Overview } from "../libraryData";
 import { art } from "../../../data/cinemeta";
-import { factsOf, monthName, sortBy, titleLink, type Sort } from "../filters";
+import { factsOf } from "../../../ui/titleFacts";
+import { monthName, sortBy, titleLink, type Sort } from "../filters";
 import { plural } from "../../../ui/format";
 import { Art } from "../../../ui/artwork";
 import { PosterCard } from "../../../ui/posterCard";
 import { CardActions, CardMenu } from "../../title";
 import { Button, ButtonLink, EmptyState } from "../../../ui/ui";
-import { Growing, POSTER_GRID, ScoreBadge, SectionHead, useGrowing } from "./shared";
+import { Growing, POSTER_GRID, ScoreBadge, useGrowing } from "../../../ui/posterGrid";
+import { SectionHead } from "./shared";
 
 type Entry = Overview["watched"][number];
 type ListEntry = Overview["list"][number];

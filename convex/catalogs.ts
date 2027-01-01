@@ -32,7 +32,9 @@ async function friendRowsFor(ctx: QueryCtx, me: Doc<"profiles">) {
         reason: p.finished ? "Finished" : p.media.season !== undefined ? `On S${p.media.season} E${p.media.episode}` : "Watching",
       });
     }
-    if (items.length) friends.push({ key: `friend:${other._id}`, title: `${other.name} has been watching`, style: "poster" as const, items: items.slice(0, 20), profile: publicProfile(other) });
+    if (items.length) friends.push({ key: `friend:${other._id}`, title: `${other.name} has been watching`, style: "poster" as const, items: items.slice(0, 20), profile: publicProfile(other),
+      // Their public page, when they have one on.
+      handle: other.isPublic ? other.handle : undefined });
   }
   return friends;
 }

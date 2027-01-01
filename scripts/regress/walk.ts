@@ -90,7 +90,7 @@ export async function walk(base: string, profiles: Profile[], network: Network, 
     // Settings' sections. A commit from before sections answers these paths with Not found.
     const settingsReady = (p: Page) =>
       p.getByRole("heading", { level: 1 }).or(p.getByText("There’s nothing at this address")).first().waitFor({ timeout: 30_000 });
-    for (const id of ["playback", "taste", "home", "display", "account", "pin"]) await at(`settings-${id}`, `/settings/${id}`, settingsReady);
+    for (const id of ["playback", "taste", "home", "display", "privacy", "account", "pin"]) await at(`settings-${id}`, `/settings/${id}`, settingsReady);
 
     // Changing something: save a title to Plan to watch, then rate it.
     const fresh = movies[36];

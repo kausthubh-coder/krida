@@ -5,6 +5,7 @@ import { internalMutation, mutation } from "./functions";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { assertSafeTarget } from "./lib/deployment";
+import { publicPageJob } from "./lib/publicPage";
 import { mergePrefs, prefsPatchValidator } from "./lib/prefs";
 import {
   hashPassword,
@@ -134,7 +135,8 @@ export const me = query({
     if (!profile) return null;
     const id = accountId(ctx, profile.account);
     const account = id && !profile.managed && !profile.sharedViewer ? await ctx.db.get(id) : null;
-    return { ...listed(profile), email: account?.email, verified: account?.verified, prefs: profile.prefs, owner: profile.owner === true };
+    return { ...listed(profile), email: account?.email, verified: account?.verified, prefs: profile.prefs, owner: profile.owner === true,
+      handle: profile.isPublic ? profile.handle : undefined };
   },
 });
 
@@ -744,6 +746,8 @@ async function removeProfile(ctx: MutationCtx, id: Id<"profiles">) {
     ...(await ctx.db.query("unwatched").withIndex("by_title", (q) => q.eq("profileId", id)).collect()),
     ...(await ctx.db.query("aiPicks").withIndex("by_profile", (q) => q.eq("profileId", id)).collect()),
     ...(await ctx.db.query("interests").withIndex("by_at", (q) => q.eq("profileId", id)).collect()),
+    ...(await ctx.db.query("publicPages").withIndex("by_profile", (q) => q.eq("profileId", id)).collect()),
+    ...(await ctx.db.query("jobs").withIndex("by_name", (q) => q.eq("name", publicPageJob(id))).collect()),
     ...(await ctx.db.query("roomMembers").withIndex("by_profile", (q) => q.eq("profileId", id)).collect()),
   ];
   for (const doc of owned) await ctx.db.delete(doc._id);

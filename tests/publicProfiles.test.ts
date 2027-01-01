@@ -1,0 +1,182 @@
+/// <reference types="vite/client" />
+import { convexTest } from "convex-test";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { api, internal } from "../convex/_generated/api";
+import schema from "../convex/schema";
+import { sha256 } from "../convex/lib/auth";
+import { handleFrom, pageTitles } from "../convex/lib/publicPage";
+import { arrange, summarize } from "../src/features/profile/profileStats";
+
+const modules = import.meta.glob(["../convex/**/*.ts", "../convex/**/*.js", "!../convex/**/*.d.ts"]);
+const now = Date.parse("2026-12-30T20:00:00Z");
+const MINUTE = 60_000;
+const prefs = { audioLang: "eng", sounds: false };
+const movie = (n: number) => ({ type: "movie" as const, imdbId: `tt100000${n}`, videoId: `tt100000${n}`, name: `Film ${n}` });
+const item = (n: number) => ({ id: `tt100000${n}`, type: "movie" as const, name: `Film ${n}` });
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.setSystemTime(now);
+});
+afterEach(() => vi.useRealTimers());
+
+async function fixture() {
+  const t = convexTest(schema, modules);
+  const ids = await t.run(async (ctx) => {
+    const person = (name: string, order: number, more = {}) =>
+      ctx.db.insert("profiles", { name, hue: 60, passwordHash: "unused", salt: "unused", order, failedAttempts: 0, prefs, ...more });
+    const sahir = await person("Sahir", 0);
+    const namesake = await person("Sahir", 1);
+    const guest = await person("Guest", 2, { sharedViewer: "guest" });
+    for (const [token, profileId] of [["sahir", sahir], ["namesake", namesake], ["guest", guest]] as const)
+      await ctx.db.insert("sessions", { profileId, tokenHash: await sha256(token), createdAt: now });
+    return { sahir, namesake, guest };
+  });
+  const settle = () => t.finishAllScheduledFunctions(vi.runAllTimers);
+  const page = () => t.query(api.publicProfiles.page, { handle: "sahir" });
+  const later = (ms: number) => vi.setSystemTime(Date.now() + ms);
+  return { t, settle, page, later, ...ids };
+}
+
+describe("a public profile", () => {
+  test("is off until its owner turns it on, and off again at once", async () => {
+    const { t, settle, page } = await fixture();
+    await t.mutation(api.ratings.save, { token: "sahir", item: item(1), rating: 9 });
+    expect(await page()).toBeNull();
+
+    expect(await t.mutation(api.publicProfiles.setPublic, { token: "sahir", on: true })).toBe("sahir");
+    await settle();
+    expect(await page()).toEqual({ name: "Sahir", hue: 60, titles: [{ id: "tt1000001", type: "movie", name: "Film 1", score: 9 }] });
+
+    await t.mutation(api.publicProfiles.setPublic, { token: "sahir", on: false });
+    expect(await page()).toBeNull();
+    expect(await t.run((ctx) => ctx.db.query("publicPages").collect())).toEqual([]);
+  });
+
+  test("a build that lands after it's turned off stores nothing", async () => {
+    const { t, settle } = await fixture();
+    await t.mutation(api.publicProfiles.setPublic, { token: "sahir", on: true });
+    await t.mutation(api.publicProfiles.setPublic, { token: "sahir", on: false });
+    await settle();
+    expect(await t.run((ctx) => ctx.db.query("publicPages").collect())).toEqual([]);
+  });
+
+  test("shows what was watched and scored, not plans or private plays", async () => {
+    const { t, settle, page, later } = await fixture();
+    await t.mutation(api.library.toggle, { token: "sahir", item: { imdbId: "tt1000001", type: "movie", name: "Film 1" }, saved: true });
+    await t.mutation(api.progress.save, { token: "sahir", media: movie(2), position: 5900, duration: 6000 });
+    later(MINUTE);
+    await t.mutation(api.progress.save, { token: "sahir", media: movie(3), position: 600, duration: 6000 });
+    await t.mutation(api.profiles.update, { token: "sahir", prefsPatch: { private: true } });
+    await t.mutation(api.progress.save, { token: "sahir", media: movie(4), position: 5900, duration: 6000 });
+    await t.mutation(api.ratings.save, { token: "sahir", item: item(4), rating: 10 });
+    await t.mutation(api.profiles.update, { token: "sahir", prefsPatch: { private: false } });
+
+    await t.mutation(api.publicProfiles.setPublic, { token: "sahir", on: true });
+    await settle();
+    expect((await page())?.titles).toEqual([
+      { id: "tt1000003", type: "movie", name: "Film 3", watching: true },
+      { id: "tt1000002", type: "movie", name: "Film 2" },
+    ]);
+  });
+
+  test("keeps its link when it's renamed or turned back on, and namesakes get their own", async () => {
+    const { t } = await fixture();
+    expect(await t.mutation(api.publicProfiles.setPublic, { token: "sahir", on: true })).toBe("sahir");
+    expect(await t.mutation(api.publicProfiles.setPublic, { token: "namesake", on: true })).toBe("sahir-2");
+    await t.mutation(api.publicProfiles.setPublic, { token: "sahir", on: false });
+    await t.mutation(api.profiles.update, { token: "sahir", name: "Sam" });
+    expect(await t.mutation(api.publicProfiles.setPublic, { token: "sahir", on: true })).toBe("sahir");
+    expect((await t.query(api.profiles.me, { token: "sahir" }))?.handle).toBe("sahir");
+  });
+
+  test("isn't offered to shared viewers", async () => {
+    const { t } = await fixture();
+    await expect(t.mutation(api.publicProfiles.setPublic, { token: "guest", on: true })).rejects.toThrow("Only a personal profile can have a public page.");
+  });
+
+  test("a visit builds a new copy only when something changed and the last is old enough", async () => {
+    const { t, settle, page, later } = await fixture();
+    await t.mutation(api.publicProfiles.setPublic, { token: "sahir", on: true });
+    await settle();
+    later(MINUTE);
+    await t.mutation(api.ratings.save, { token: "sahir", item: item(1), rating: 8 });
+    const count = async () => (await page())?.titles?.length;
+
+    await t.mutation(api.publicProfiles.visit, { handle: "sahir", token: "sahir" });
+    await settle();
+    expect(await count()).toBe(0);
+    // Two minutes for someone signed in, an hour for anyone else.
+    later(2 * MINUTE);
+    await t.mutation(api.publicProfiles.visit, { handle: "sahir" });
+    await settle();
+    expect(await count()).toBe(0);
+    await t.mutation(api.publicProfiles.visit, { handle: "sahir", token: "sahir" });
+    await settle();
+    expect(await count()).toBe(1);
+
+    // Nothing changed since: no build, however long it's been.
+    later(3 * 60 * MINUTE);
+    await t.mutation(api.publicProfiles.visit, { handle: "sahir" });
+    const waiting = await t.run(async (ctx) => (await ctx.db.system.query("_scheduled_functions").collect()).filter((j) => j.name.includes("publicProfiles") && j.state.kind === "pending"));
+    expect(waiting).toEqual([]);
+  });
+
+  test("goes when the profile is deleted", async () => {
+    const { t, settle, page } = await fixture();
+    await t.run(async (ctx) => {
+      for (const p of await ctx.db.query("profiles").collect()) if (p.order === 1) await ctx.db.delete(p._id);
+    });
+    await t.mutation(api.publicProfiles.setPublic, { token: "sahir", on: true });
+    await settle();
+    await t.mutation(internal.profiles.remove, { name: "Sahir", confirmProd: true });
+    expect(await page()).toBeNull();
+    expect(await t.run(async (ctx) => [await ctx.db.query("publicPages").collect(), await ctx.db.query("jobs").collect()])).toEqual([[], []]);
+  });
+});
+
+describe("what a page shows", () => {
+  const own = { viewing: [], list: [], feedback: [], unwatched: [] as [string, number][] };
+  const play = (imdbId: string, more = {}) => ({
+    media: { type: "series" as const, imdbId, videoId: `${imdbId}:1:1`, name: "Show", season: 1, episode: 1 },
+    position: 1400, duration: 1440, finished: true, updatedAt: now, ...more,
+  });
+  const entry = (id: string, more = {}) => ({ id, type: "series" as const, name: id, status: "completed" as const, lastWatchedAt: now, ...more });
+
+  test("a private play hides every id Simkl could bring it back under", () => {
+    const simkl = [entry("kitsu:5", { imdb: "tt5" }), entry("kitsu:6", { imdb: "tt5" }), entry("tt7"), entry("tt8")];
+    const plays = [play("tt5", { private: true }), play("kitsu:7", { private: true, ref: "tt7" })];
+    expect(pageTitles(simkl, own, plays).map((t) => t.id)).toEqual(["tt8"]);
+  });
+
+  test("a scored show with no status is there; a dropped one only with its score", () => {
+    const feedback = [{ id: "tt1", value: "up" as const, rating: 7, type: "series" as const, name: "Scored", at: 3 }];
+    const simkl = [entry("tt2", { status: "dropped", rating: 2, lastWatchedAt: 2 }), entry("tt3", { status: "dropped", lastWatchedAt: 1 })];
+    expect(pageTitles(simkl, { ...own, feedback }, []).map((t) => [t.id, t.score])).toEqual([["tt1", 7], ["tt2", 2]]);
+  });
+
+  test("“I didn’t watch this” takes a title off", () => {
+    expect(pageTitles([entry("tt1"), entry("tt2")], { ...own, unwatched: [["tt1", now + 1]] }, []).map((t) => t.id)).toEqual(["tt2"]);
+  });
+
+  test("links are made from names", () => {
+    expect(["Kausthubh N.", "Zoë", "  ", "साहिर"].map(handleFrom)).toEqual(["kausthubh-n", "zoe", "profile", "profile"]);
+  });
+});
+
+describe("comparing scores", () => {
+  const titles = [1, 2, 3, 4, 5, 6].map((n) => ({ id: n === 6 ? "kitsu:6" : `tt${n}`, type: n === 5 ? "series" as const : "movie" as const, name: `T${n}`, score: n === 6 ? undefined : n + 4 }));
+  const mine = (id: string) => ({ tt1: 5, tt2: 7, tt3: 2, tt4: 8, tt5: 5 })[id];
+
+  test("counts, average and how often you agree", () => {
+    expect(summarize(titles, mine)).toEqual({
+      counts: { movie: 4, show: 1, anime: 1 }, hist: [0, 0, 0, 0, 1, 1, 1, 1, 1, 0], scored: 5, average: 7, both: 5, agree: 3, comparable: true,
+    });
+    expect(summarize(titles)).toMatchObject({ both: 0, agree: 0, comparable: false });
+  });
+
+  test("“Where you differ” puts the widest gap first and leaves out what only one of you scored", () => {
+    expect(arrange(titles, "all", "apart", mine).map((t) => t.id)).toEqual(["tt3", "tt5", "tt2", "tt1", "tt4"]);
+    expect(arrange(titles, "movie", "score").map((t) => t.id)).toEqual(["tt4", "tt3", "tt2", "tt1"]);
+  });
+});

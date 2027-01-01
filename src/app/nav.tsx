@@ -15,6 +15,7 @@ import {
   HouseIcon,
   MagnifyingGlassIcon,
   SignOutIcon,
+  UserCircleIcon,
   UserSwitchIcon,
 } from "@phosphor-icons/react";
 import { useSession } from "../data/session";
@@ -447,6 +448,11 @@ function ProfileMenu() {
           >
             Private mode
           </MenuItem>
+          {me.handle && (
+            <MenuItem icon={<UserCircleIcon />} onClick={() => go(`/u/${me.handle}`)}>
+              Public profile
+            </MenuItem>
+          )}
           <MenuItem icon={<GearSixIcon />} onClick={() => go("/settings")}>
             Settings
           </MenuItem>

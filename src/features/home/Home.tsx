@@ -53,7 +53,7 @@ export function Home() {
         node: <MyListRail items={myList} />,
       });
     for (const row of home.rows) all.push({ key: row.key, node: <HomeRail row={row} /> });
-    for (const row of home.friends) all.push({ key: row.key, node: <FriendRail title={row.title} items={row.items} /> });
+    for (const row of home.friends) all.push({ key: row.key, node: <FriendRail title={row.title} items={row.items} handle={row.handle} /> });
     return orderRows(all, home.order, home.hidden);
   }, [home, continueRows, myList]);
 

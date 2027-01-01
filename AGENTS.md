@@ -25,7 +25,7 @@ Tailwind v4 on the front, Convex for what has to sync, Vercel functions for publ
 | `tizen-native/` | The native Samsung TV app (C#, NUI): its own interface and player, talking to the same backend. Building, testing, what to check on a TV: `tizen-native/README.md` |
 | `desktop/` | Krida for Windows: a Tauri shell around the live site, with mpv playing the picture (`docs/desktop.md`) |
 | `shared/` | Plain TypeScript used by the browser, Convex and Vercel (TMDB, MDBList, IMDb, tags, taste) |
-| `src/features/<name>/` | One folder per thing a person does: `home`, `title`, `person`, `search`, `library`, `files`, `play`, `player`, `party`, `trailers`, `settings`. Each has an `index.ts`; other features import only that |
+| `src/features/<name>/` | One folder per thing a person does: `home`, `title`, `person`, `search`, `library`, `files`, `play`, `player`, `party`, `trailers`, `profile`, `settings`. Each has an `index.ts`; other features import only that |
 | `src/app/` | The shell: nav and dock, kept pages (`Pages.tsx`), scroll memory, not-found |
 | `src/ui/` | The design system on bubli: `bubbles.tsx` (its fit to Krida), `ui.tsx` (Button, IconButton…), `grow.tsx` (menus), `lens.tsx`, artwork, rails, sheets, scores, sounds |
 | `vendor/` | The bubli release Krida installs. To update: `gh release download -R kausthubh-coder/bubli -p 'bubli-*.tgz' -D vendor`, remove the old one, `npm install ./vendor/bubli-<version>.tgz` |

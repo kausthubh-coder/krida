@@ -2238,6 +2238,51 @@
       }
     }
   },
+  "publicProfiles:page": {
+    "kind": "query",
+    "args": {
+      "handle": {
+        "fieldType": {
+          "type": "string"
+        },
+        "optional": false
+      }
+    }
+  },
+  "publicProfiles:setPublic": {
+    "kind": "mutation",
+    "args": {
+      "token": {
+        "fieldType": {
+          "type": "string"
+        },
+        "optional": false
+      },
+      "on": {
+        "fieldType": {
+          "type": "boolean"
+        },
+        "optional": false
+      }
+    }
+  },
+  "publicProfiles:visit": {
+    "kind": "mutation",
+    "args": {
+      "handle": {
+        "fieldType": {
+          "type": "string"
+        },
+        "optional": false
+      },
+      "token": {
+        "fieldType": {
+          "type": "string"
+        },
+        "optional": true
+      }
+    }
+  },
   "ratings:details": {
     "kind": "query",
     "args": {

@@ -1,6 +1,6 @@
 import { lazy, StrictMode, Suspense, useEffect } from "react";
 import { createRoot } from "react-dom/client";
-import { BrowserRouter, Outlet, Route, Routes, useLocation } from "react-router";
+import { BrowserRouter, Outlet, Route, Routes, useLocation, useMatch } from "react-router";
 import { ConvexProvider, ConvexReactClient, useConvex, useMutation } from "convex/react";
 import { api } from "../convex/_generated/api";
 import { MotionConfig } from "motion/react";
@@ -26,6 +26,7 @@ import { Search, SearchDraftProvider, useSearchShortcut } from "./features/searc
 import { FilePlayer, MyFiles } from "./features/files";
 import { Title } from "./features/title";
 import { Person } from "./features/person";
+import { Profile, VisitorProfile } from "./features/profile";
 import { NotFound } from "./app/NotFound";
 import { BottomEdge, BottomNav, EdgeBack, NavDock, TopNav } from "./app/nav";
 import { ApproveTv, Remote } from "./features/remote";
@@ -103,7 +104,11 @@ function Gate() {
     };
   }, [token, signedIn, touchSimkl]);
 
-  if (!token) return <ProfileGate />;
+  // A public profile opens for anyone with its link, signed in or not.
+  const visiting = useMatch("/u/:handle");
+  const gate = visiting ? <Suspense><VisitorProfile /></Suspense> : <ProfileGate />;
+
+  if (!token) return gate;
   if (me === undefined)
     return (
       <div className="grid min-h-dvh place-items-center">
@@ -115,7 +120,7 @@ function Gate() {
         )}
       </div>
     );
-  if (me === null) return <ProfileGate />;
+  if (me === null) return gate;
   return (
     <PartyProvider>
       <PartyUIProvider>
@@ -199,6 +204,7 @@ createRoot(document.getElementById("root")!).render(
                     <Route path="search" element={<Search />} />
                     <Route path="title/:type/:id" element={<Title />} />
                     <Route path="person/:id" element={<Person />} />
+                    <Route path="u/:handle" element={<Profile />} />
                     <Route path="library" element={null} />
                     <Route path="files" element={<MyFiles />} />
                     <Route path="remote" element={<Remote />} />

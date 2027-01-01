@@ -16,7 +16,8 @@ import { Art } from "../../../ui/artwork";
 import { Sheet } from "../../../ui/sheet";
 import { Button, EmptyState, Kbd, cx } from "../../../ui/ui";
 import { ScaleEnds, ScoreScale } from "../../title";
-import { Growing, SectionHead } from "./shared";
+import { Growing } from "../../../ui/posterGrid";
+import { SectionHead } from "./shared";
 
 type Item = Backlog["items"][number];
 type Done = { score: number } | { unwatched: true };

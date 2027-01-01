@@ -9,7 +9,8 @@ import { art } from "../../../data/cinemeta";
 import { plural } from "../../../ui/format";
 import { Art } from "../../../ui/artwork";
 import { Button, ButtonLink, EmptyState, Segmented } from "../../../ui/ui";
-import { HoursByMonth, Legend, ScoreHistogram, ShareBar } from "./charts";
+import { HoursByMonth, Legend, ShareBar } from "./charts";
+import { ScoreHistogram } from "../../../ui/scoreHistogram";
 import { SectionHead } from "./shared";
 
 function Card({ title, note, children }: { title: string; note?: string; children: ReactNode }) {

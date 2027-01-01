@@ -12,6 +12,9 @@ written rows, so:
 - The Samsung app reads `library.overview`, `library.toRate` and `progress.continueWatching` directly.
 - A TV subscribes to its own `televisions.inbox` and reports changes and a heartbeat. The phone reads
   `televisions.mine` for its profile’s recent TVs. A guest subscribes to just the shared TV with `televisions.shared`.
+- A public profile is one stored copy (`publicPages`), read by a query that takes no token, so every visitor shares one
+  cached answer. Opening it rebuilds the copy only if something changed since the last build and that build is over 2
+  minutes old (a signed-in viewer) or an hour old (anyone else). With nobody looking, it costs nothing.
 - `simkl.syncState` is the connection and its sync without the library.
 - Stats rebuild (about 1 MB read) only while Stats was opened in the last 15 minutes; otherwise a change hides them
   and they rebuild when Stats is next opened, or overnight (`convex/lib/statsCache.ts`, `wrapped.viewedAt`).

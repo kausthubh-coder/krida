@@ -4,7 +4,8 @@ import type { Overview } from "../libraryData";
 import { shortDate, sortBy, titleLink, type Sort } from "../filters";
 import { CardActions, CardMenu } from "../../title";
 import { ButtonLink, EmptyState } from "../../../ui/ui";
-import { Growing, SectionHead, WIDE_GRID, WideCard } from "./shared";
+import { Growing } from "../../../ui/posterGrid";
+import { SectionHead, WIDE_GRID, WideCard } from "./shared";
 
 type Entry = Overview["watching"][number];
 export type Status = "watching" | "rewatching" | "hold" | "dropped";

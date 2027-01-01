@@ -98,11 +98,22 @@ export function HomeRail({ row }: { row: HomeRow }) {
   );
 }
 
-/** "<friend> has been watching". */
-export function FriendRail({ title, items }: { title: string; items: RowItem[] }) {
+/** "<friend> has been watching", with the way to their public page when they have one. */
+export function FriendRail({ title, items, handle }: { title: string; items: RowItem[]; handle?: string }) {
   const warm = useWarmRow(items);
   return (
-    <Rail title={title} itemWidth="w-max" onPointerEnter={warm}>
+    <Rail
+      title={title}
+      itemWidth="w-max"
+      action={
+        handle && (
+          <Link to={`/u/${handle}`} className="shrink-0 text-body font-medium text-fg-muted hover:text-fg">
+            See profile
+          </Link>
+        )
+      }
+      onPointerEnter={warm}
+    >
       {items.map((item) => (
         <ItemPoster key={item.id} item={item} />
       ))}

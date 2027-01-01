@@ -1,11 +1,10 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
 import { Film } from "../../../ui/film";
-import { useBubli } from "bubli";
-import { BubbleSelect } from "../../../ui/BubbleSelect";
+import { PillSelect } from "../../../ui/pillSelect";
 import { useDismiss } from "../../../ui/dismiss";
 import { Grow } from "../../../ui/grow";
-import { Link, useLocation } from "react-router";
-import { CaretDownIcon, FunnelSimpleIcon, MagnifyingGlassIcon, StarIcon, XIcon } from "@phosphor-icons/react";
+import { Link } from "react-router";
+import { FunnelSimpleIcon, MagnifyingGlassIcon, XIcon } from "@phosphor-icons/react";
 import { art } from "../../../data/cinemeta";
 import { useBlurOnLeave } from "../../../ui/keyboard";
 import { Art } from "../../../ui/artwork";
@@ -14,8 +13,6 @@ import { activeFilters, FORMATS, NO_FILTERS, SCORES, type Filters, type Sort } f
 import { DECADES, decadeLabel, RATINGS, type Years } from "../../../../shared/tags";
 import { YearRange } from "../../../ui/yearRange";
 
-/** Poster grids across the Library: two on phones, then posters at least as wide as Home's, as many as fit beside the side list. */
-export const POSTER_GRID = "grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-posters";
 /** Things in progress: rows on phones, 16:9 cards from 640px. */
 export const WIDE_GRID = "grid grid-cols-1 gap-y-3 sm:grid-wide sm:gap-x-4 sm:gap-y-7";
 
@@ -42,28 +39,18 @@ export function SearchField({ value, onChange }: { value: string; onChange: (v: 
 }
 
 export type SortChoice = { value: Sort; options: Sort[]; recent: string; onChange: (s: Sort) => void };
+
 const sortLabel = (s: Sort, recent: string) => ({ recent, score: "Your score", title: "Title A–Z", released: "Release year" })[s];
 
 /** Beside search from 768px. Phones sort from the filter sheet, so the search keeps its width. */
 export function SortSelect({ value, options, onChange, recent }: SortChoice) {
-  if (useBubli().mode.glass === "bubble") {
-    return <BubbleSelect label="Sort by" className="shrink-0 max-md:hidden" value={value} onChange={onChange}
-      options={options.map((sort) => ({ value: sort, label: sortLabel(sort, recent) }))} />;
-  }
-  return (
-    <label className="fill-quiet relative shrink-0 rounded-full max-md:hidden">
-      <span className="sr-only">Sort by</span>
-      <select value={value} onChange={(e) => onChange(e.target.value as Sort)}
-        className={cx(toolbar, "cursor-pointer appearance-none bg-white/6 pr-9 pl-4 text-body font-medium text-fg-muted hover:bg-white/8 hover:text-fg")}>
-        {options.map((o) => <option key={o} value={o} className="bg-overlay text-fg">{sortLabel(o, recent)}</option>)}
-      </select>
-      <CaretDownIcon aria-hidden className="pointer-events-none absolute top-1/2 right-3.5 -translate-y-1/2 text-[14px] text-fg-faint" />
-    </label>
-  );
+  return <PillSelect label="Sort by" className="max-md:hidden" value={value} onChange={onChange}
+    options={options.map((sort) => ({ value: sort, label: sortLabel(sort, recent) }))} />;
 }
 
 const pill = (on: boolean) => cx("press relative inline-flex h-10 cursor-pointer items-center rounded-full px-3.5 text-body font-medium has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent",
   on ? "lens text-fg" : "fill-quiet bg-white/6 text-fg-muted hover:bg-white/10 hover:text-fg");
+
 const hiddenInput = "absolute inset-0 cursor-pointer opacity-0";
 
 /** One group of choices in the filter sheet. Radios give each group arrow keys for free. */
@@ -147,6 +134,7 @@ function ReleasedChoices({ name, value, onChange }: { name: string; value?: Year
 }
 
 const RATING_CHOICES = [{ value: "0", label: "Any rating" }, ...RATINGS.map((r) => ({ value: String(r), label: `${r} and up` }))];
+
 // On TorBox: downloaded already, or a good copy found there, so it plays without waiting.
 const READY_CHOICES = [{ value: "any", label: "Any title" }, { value: "ready", label: "On TorBox" }];
 
@@ -219,15 +207,6 @@ export function FilterMenu({ value, onChange, scores, sort, genres, languages, o
   );
 }
 
-export function ScoreBadge({ score }: { score: number }) {
-  return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-black/70 px-2 py-0.5 text-caption font-medium text-fg tabular-nums">
-      <StarIcon weight="fill" className="text-accent" aria-hidden />
-      <span className="sr-only">Your score: </span>{score}
-    </span>
-  );
-}
-
 export function SectionHead({ title, note, action }: { title: string; note?: ReactNode; action?: ReactNode }) {
   return (
     <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
@@ -286,48 +265,6 @@ export function WideCard({ to, id, imdb, poster, title, subtitle, progress, left
       )}
     </div>
   );
-}
-
-// How far each list had grown, per history entry, so Back finds the page as tall as it was left.
-const grown = new Map<string, number>();
-
-/**
- * How many of `total` to render: `step` more whenever the end comes within a screen. A fresh observer per step
- * reports where the end is after it lands, so a tall window keeps filling and a short one waits for scrolling.
- * `id` tells apart the lists on one page.
- */
-export function useGrowing(total: number, step: number, id: string) {
-  const memory = `${useLocation().key}:${id}`;
-  const [shown, setShown] = useState(() => grown.get(memory) ?? step);
-  useEffect(() => { grown.set(memory, shown); }, [memory, shown]);
-  const [end, setEnd] = useState<HTMLElement | null>(null);
-  useEffect(() => {
-    if (!end || shown >= total || typeof IntersectionObserver === "undefined") return;
-    const observer = new IntersectionObserver(([entry]) => {
-      if (!entry.isIntersecting) return;
-      observer.disconnect();
-      setShown((n) => n + step);
-    }, { rootMargin: "100% 0px" });
-    observer.observe(end);
-    return () => observer.disconnect();
-  }, [end, shown, total, step]);
-  const sentinel = shown < total ? <div ref={setEnd} aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-px" /> : null;
-  return { shown, sentinel };
-}
-
-/** A long list that renders as you scroll, so a library of hundreds stays quick to open. */
-export function Growing<T>({ id, items, render, className, step = 60 }: {
-  id: string; items: T[]; render: (i: T) => ReactNode; className: string; step?: number;
-}) {
-  const { shown, sentinel } = useGrowing(items.length, step, id);
-  return <div className="relative"><ul className={className}>{items.slice(0, shown).map(render)}</ul>{sentinel}</div>;
-}
-
-/** Placeholders in the final shapes, so nothing jumps when the titles land. */
-export function PosterSkeletons({ count = 12 }: { count?: number }) {
-  return <ul aria-hidden className={POSTER_GRID}>{Array.from({ length: count }, (_, i) => (
-    <li key={i} className="flex flex-col gap-2"><div className="skeleton aspect-2/3 rounded-card" /><div className="skeleton h-3.5 w-3/4 rounded-full" /><div className="skeleton h-3 w-1/3 rounded-full" /></li>
-  ))}</ul>;
 }
 
 export function WideSkeletons({ count = 8 }: { count?: number }) {

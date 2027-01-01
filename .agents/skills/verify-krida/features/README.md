@@ -25,6 +25,7 @@ capture the end state it names. A proof through one convenient entry point is in
 | Feature | File | Regress steps |
 | --- | --- | --- |
 | Profile gate and sign-in | [profiles.md](profiles.md) | `gate`, `gate-password` |
+| Public profile | [public-profile.md](public-profile.md) | `settings-privacy` (the switch); the page: `scripts/e2e-public-profile.ts` |
 | Home rows and the banner | [home.md](home.md) | `home`, `phone-home` |
 | Title page, Plan to watch, rating | [title.md](title.md) | `title-*` |
 | Library collections and the filter | [library.md](library.md) | `library*` |

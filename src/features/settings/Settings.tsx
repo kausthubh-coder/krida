@@ -32,6 +32,7 @@ import { useOpenFullscreen } from "../../data/desktop";
 import { Group, SelectRow, Switch } from "./settingsParts";
 import { NameField, PinForm, ProfileColour } from "./profileFields";
 import { AccountSection } from "./Account";
+import { PublicPage } from "./publicPage";
 import { SimklConnection } from "./simklSettings";
 import { Ratings } from "./ratingsSettings";
 import { HomeRows } from "./homeRowsSettings";
@@ -203,6 +204,7 @@ function PrivacySection() {
         checked={!!me.prefs.private}
         onChange={(on) => void update({ token, prefsPatch: { private: on } })}
       />
+      {!me.sharedViewer && !me.temporary && <PublicPage />}
     </Group>
   );
 }

@@ -11,7 +11,9 @@ export function hoursLabel(minutes: number) {
 }
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
 export const monthName = (m: number) => MONTHS[m];
+
 export function shortDate(t: number, now = Date.now()) {
   const d = new Date(t), n = new Date(now);
   if (d.toDateString() === n.toDateString()) return "today";
@@ -36,7 +38,9 @@ export function libraryFilter(kind: Kind, query: string) {
 
 /** Anime, then movies and shows that aren't anime, the same split as Stats. */
 export type Format = "movie" | "series" | "anime";
+
 export type ScoreFilter = "all" | "high" | "scored" | "unscored";
+
 /**
  * Empty lists and unset fields mean anything. A title fits any of its types and languages, all of its genres,
  * and its year has to be in the range. `rating` is the public one; `score` is yours. `ready` keeps titles with a
@@ -45,17 +49,20 @@ export type ScoreFilter = "all" | "high" | "scored" | "unscored";
 export type Filters = {
   formats: Format[]; genres: string[]; languages: string[]; years?: Years; rating?: number; score: ScoreFilter; ready: boolean;
 };
+
 export const NO_FILTERS: Filters = { formats: [], genres: [], languages: [], score: "all", ready: false };
 
 export const FORMATS: { value: Format; label: string }[] = [
   { value: "movie", label: "Movies" }, { value: "series", label: "Shows" }, { value: "anime", label: "Anime" },
 ];
+
 export const SCORES: { value: ScoreFilter; label: string }[] = [
   { value: "all", label: "Any score" }, { value: "high", label: "8 and up" }, { value: "scored", label: "Scored" }, { value: "unscored", label: "Not scored" },
 ];
 
 // Anime opens by its Kitsu id.
 const formatOf = (i: { type: "movie" | "series"; id: string }): Format => (i.id.startsWith("kitsu:") ? "anime" : i.type);
+
 const yearOf = (i: { year?: string }) => Number.parseInt(i.year ?? "", 10);
 
 export const activeFilters = (f: Filters) =>
@@ -66,11 +73,13 @@ const GENRE_NAMES: Record<string, string[]> = {
   "Science Fiction": ["Sci-Fi"], "Sports": ["Sport"], "Action & Adventure": ["Action", "Adventure"],
   "Sci-Fi & Fantasy": ["Sci-Fi", "Fantasy"], "War & Politics": ["War", "Politics"],
 };
+
 /**
  * What filters know about a title beyond its Library entry: genres, languages (the original one, and English for an
  * anime dubbed in it), public rating, and the year for entries without one.
  */
 export type Facts = Map<string, { genres: string[]; languages: string[]; rating?: number; year?: number }>;
+
 /** Each title's facts, its genres under one set of names. `dubs` are the MyAnimeList ids of anime dubbed in English. */
 export function factsIndex(titles: { id: string; genres: string[]; language?: string; rating?: number; year?: number; mal?: number }[], dubs?: Set<number>): Facts {
   return new Map(titles.map(({ language, mal, ...t }) => [t.id, {
@@ -111,6 +120,7 @@ export function matchesFilters(f: Filters, facts?: Facts, ready?: Set<string>) {
 }
 
 export type Sort = "recent" | "score" | "title" | "released";
+
 export function sortBy<T extends { name: string; at: number; rating?: number; year?: string }>(items: T[], sort: Sort) {
   if (sort === "recent") return items;
   const byTitle = (a: T, b: T) => a.name.localeCompare(b.name, undefined, { sensitivity: "base", ignorePunctuation: true });
@@ -119,11 +129,8 @@ export function sortBy<T extends { name: string; at: number; rating?: number; ye
   return [...items].sort(sort === "title" ? byTitle : sort === "released" ? byReleased : (a, b) => (b.rating ?? 0) - (a.rating ?? 0) || b.at - a.at);
 }
 
-/** Year · Movie, Show or Anime, under a poster. */
-export const factsOf = (i: { type: "movie" | "series"; id?: string; year?: string }) =>
-  [i.year?.slice(0, 4), i.id?.startsWith("kitsu:") ? "Anime" : i.type === "movie" ? "Movie" : "Show"].filter(Boolean).join(" · ");
-
 type Shelves<T> = Record<"watching" | "rewatching" | "list" | "hold" | "dropped" | "watched", T[]>;
+
 /** Every title once, across all of the Library's collections. */
 export function allEntries<T extends { id: string }>(data: Shelves<T>) {
   const seen = new Set<string>();

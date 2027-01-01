@@ -107,6 +107,18 @@ export const useSaved = (id: string): boolean | undefined => useEntry(id, (entry
 export const useRating = (id: string): number | null | undefined => useEntry(id, (entry) => entry.rating);
 export const useWatchStatus = (id: string): WatchStatus | null | undefined => useEntry(id, (entry) => entry.status);
 
+/** Looks up your score for any title, by either of its ids. Undefined until your tables have loaded. */
+export function useMyScores(): ((id: string) => number | undefined) | undefined {
+  const simkl = useSimklRows();
+  const own = useOwnRows();
+  return useMemo(() => {
+    if (!simkl || !own) return undefined;
+    const canonical = canonicalWith(aliasesOf(simkl));
+    const scores = new Map(mineFrom(simkl, own).map((row) => [row.id, row.rating]));
+    return (id) => scores.get(canonical(id));
+  }, [simkl, own]);
+}
+
 type Title = { id: string; type: "movie" | "series"; name: string; poster?: string; year?: string };
 
 // Rows made here before the server has them; they stand in until the server's arrive.
