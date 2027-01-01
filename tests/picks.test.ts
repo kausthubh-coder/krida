@@ -4,7 +4,7 @@ import { api, internal } from "../convex/_generated/api";
 import { sha256 } from "../convex/lib/auth";
 import schema from "../convex/schema";
 import { findById } from "../scripts/picks/find";
-import { historyFor, historyLines, outcomeOf, type HistoryLine, type Tables } from "../scripts/picks/people";
+import { folderFor, historyFor, historyLines, householdOf, outcomeOf, type HistoryLine, type Profile, type Tables } from "../scripts/picks/people";
 import { validate, type Facts, type Pick } from "../scripts/picks/validate";
 import { tasteOf } from "../shared/taste";
 
@@ -63,6 +63,33 @@ describe("what the taste repo holds", () => {
   test("a private play still counts as seen, so it can't be picked", () => {
     const taste = tasteOf(historyFor({ ...empty, progress: [play("ttprivate", { private: true })] }, "a"), NOW);
     expect(taste.exclude).toEqual(["ttprivate"]);
+  });
+});
+
+describe("who gets lists", () => {
+  const profile = (_id: string, name: string, over: Partial<Profile> = {}): Profile => ({ _id, name, account: "home", ...over });
+  const me = profile("me", "Kausthubh");
+
+  test("every profile in the owner's account, but no guest, no expired profile and nobody already named", () => {
+    const profiles = [
+      me,
+      profile("sahir", "Sahir"),
+      profile("mum", "Mum"),
+      profile("family", "Changal", { sharedViewer: "family" }),
+      profile("guest", "Guest", { sharedViewer: "guest" }),
+      profile("gone", "Visitor", { expiresAt: NOW }),
+      profile("theirs", "Sister", { account: "sahirs-home" }),
+      profile("old", "Before accounts", { account: undefined }),
+    ];
+    expect(householdOf(profiles, me, ["me", "sahir"]).map((p) => p.name)).toEqual(["Mum", "Changal"]);
+  });
+
+  test("a name becomes a safe folder that nobody else has", () => {
+    expect(folderFor(profile("abcdef123456", "Mum & Dad"), [])).toBe("mum-dad");
+    expect(folderFor(profile("abcdef123456", "../../runs"), [])).toBe("runs");
+    expect(folderFor(profile("abcdef123456", "అమ్మ"), [])).toBe("అమ్మ");
+    expect(folderFor(profile("abcdef123456", "🍿"), [])).toBe("profile-123456");
+    expect(folderFor(profile("abcdef123456", "Sahir"), ["kausthubh", "sahir"])).toBe("sahir-123456");
   });
 });
 

@@ -27,18 +27,20 @@ gave a standing go (2026-10-23) to run it whenever a bug someone saw needs looki
 
 ## Claude's picks
 
-The owner gave a standing go (2026-11-01, "alright push, this ship") for this job alone: it reads the Kausthubh and
-Sahir profiles' tables on production and writes only their `aiPicks` and `recs` rows. How it works:
-`docs/recommendations.md`. Log: `~/box/logs/krida-picks.log` and the box dashboard.
+The owner gave a standing go (2026-11-01, "alright push, this ship") for this job alone: it reads profiles' tables on
+production and writes only `aiPicks` and `recs` rows, for Kausthubh, Sahir and, since 2027-01-01, the other profiles
+in Kausthubh's account. How it works: `docs/recommendations.md`. Log: `~/box/logs/krida-picks.log` and the box
+dashboard.
 
 ```sh
 launchctl kickstart -k gui/$(id -u)/box.krida-picks      # run it now
+node --no-warnings --import ./scripts/picks/resolve.mjs scripts/picks/run.ts --household --publish   # only the rest of the account
 npx convex run --prod aiPicks:clear '{"confirmProd":true}'   # off: the algorithm's rows return within 6 hours
 launchctl bootout gui/$(id -u)/box.krida-picks           # stop the schedule
 ```
 
-A failed run changes nothing on Home and tries again at the next slot. The job runs from the main checkout, so a ship
-that changes `scripts/picks/` takes effect once that checkout is updated.
+A list that fails changes nothing on that person's Home and tries again at the next slot. The job runs from the main
+checkout, so a ship that changes `scripts/picks/` takes effect once that checkout is updated.
 
 ### Claude's Wrapped
 

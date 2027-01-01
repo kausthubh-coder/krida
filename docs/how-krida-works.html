@@ -202,7 +202,7 @@ details > div { padding: 0 0 1rem; }
 <tr><td>Trending, catalogs, genres</td><td><code>/api/rows</code> on Vercel (<code>server/catalogs.ts</code>)</td><td>At most every 6&nbsp;h per row</td></tr>
 <tr><td>Continue watching, Plan to watch, Simkl rows</td><td>The browser, from your synced tables (<code>src/data/rows.ts</code>)</td><td>As soon as a row changes</td></tr>
 <tr><td>Because you watched, genre rows, and picks on QA profiles</td><td>Browser builds your taste, <code>POST /api/recs</code> scores it, <code>recs.save</code> keeps it</td><td>A minute after your taste changes, or when picks are 6&nbsp;h old</td></tr>
-<tr><td>Top picks and For you and a friend, on the two real profiles</td><td>Claude writes the lists in a job on the Mac mini (<code>scripts/picks/</code>); <code>recs.save</code> lays them over the algorithm's rows</td><td>Mondays and Thursdays</td></tr>
+<tr><td>Top picks on the two friends' profiles and the rest of Kausthubh's account, and For you and a friend on the friends'</td><td>Claude writes the lists in a job on the Mac mini (<code>scripts/picks/</code>); <code>recs.save</code> lays them over the algorithm's rows</td><td>Mondays and Thursdays</td></tr>
 <tr><td>What a friend has been watching</td><td>Convex, <code>convex/catalogs.ts</code></td><td>Live; hidden by Private mode</td></tr>
 </tbody></table></div>
 <p class="note">How picks are scored is in <code>docs/recommendations.md</code>.</p>

@@ -37,22 +37,28 @@ profile's history from the database for this.
 
 ## Claude's picks
 
-On the two real profiles, Top picks and "For you and…" come from Claude. The job `scripts/picks/run.ts` runs on the Mac
-mini on Mondays and Thursdays (`box.krida-picks`, commands in `docs/ops.md`). It exports both profiles to a private repo
+Top picks come from Claude for Kausthubh, Sahir and every other profile in Kausthubh's account; for the two friends
+"For you and…" does too. Guests never get a list, and a profile with fewer than 5 titles in its history keeps the
+algorithm's picks until it has more. The job `scripts/picks/run.ts` runs on the Mac mini on Mondays and Thursdays
+(`box.krida-picks`, commands in `docs/ops.md`). It exports those profiles to a private repo
 (`kausthubh-coder/krida-taste`, cloned at `~/box/jobs/krida-picks/taste`), adds title facts, and asks Claude Code for
-three lists. Claude runs with `--restricted`: it reads the repo and may run only `./lookup`, which finds titles by name
-and returns their real ids. Its instructions are `scripts/picks/prompt.md`.
+the two friends' three lists in one conversation (`scripts/picks/prompt.md`), then for each other profile's Top picks
+in one of its own (`scripts/picks/person.md`). If one of them fails, the others still publish, and the run exits 1.
+Claude runs with `--restricted`: it reads the repo and may run only `./lookup`, which finds titles by name and returns
+their real ids.
 
 Claude only writes an answer. The job checks every pick (`scripts/picks/validate.ts`: TMDB knows the id and the name
-matches, unseen, IMDb 6.5 or higher, one title per franchise) and publishes the first 24, 24 and 20 with
-`aiPicks.publish`. The repo keeps each run's lists next to what the algorithm would have shown (`runs/<date>/`), what
-became of each past pick (`people/<name>/past-picks.jsonl`) and taste notes Claude rewrites each run
-(`people/<name>/notes.md`; add a line and it follows it).
+matches, unseen, IMDb 6.5 or higher, one title per franchise) and publishes the first 24 of each Top picks and 20 of
+the shared list with `aiPicks.publish`. The repo keeps each run's lists next to what the algorithm would have shown
+(`runs/<date>/`, and `runs/<date>/<name>/` for the household), what became of each past pick
+(`people/<name>/past-picks.jsonl`) and taste notes Claude rewrites each run (`people/<name>/notes.md`; add a line and
+it follows it).
 
 The browser's refresher still works out the algorithm's rows. `recs.save` lays the stored lists over them
 (`convex/lib/aiPicks.ts`), dropping what the person has seen since, and Because you watched rows skip those titles.
-Under 6 titles left, or after `aiPicks.clear`, the algorithm's row shows again. Profiles the job doesn't name, QA
-included, never have a list.
+Under 6 titles left, or after `aiPicks.clear`, the algorithm's row shows again. Profiles in other accounts never have
+a list. To try the job on the QA app, add a profile to the first QA profile's account (a name with `-QA-`), give it 5
+titles and run `scripts/picks/run.ts --qa --publish`; its repo is `.artifacts/picks/taste`.
 
 Private plays never reach the repo, though they still count as seen. To see a run: `node --import
 ./scripts/picks/resolve.mjs scripts/picks/compare.ts --lists <lists.json>` prints the numbers, and with `--head` and

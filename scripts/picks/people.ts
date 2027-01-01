@@ -21,6 +21,21 @@ export type Tables = {
   unwatched: { profileId: string; id: string; at: number }[];
 };
 
+export type Profile = { _id: string; name: string; account?: string; sharedViewer?: "family" | "guest"; expiresAt?: number };
+
+// With fewer titles than this there's no taste to read, and Home's "Make Krida yours" is the better thing to show.
+export const MIN_HISTORY = 5;
+
+/** The other profiles in `owner`'s account that get lists of their own. Guests never: theirs is nobody's taste. */
+export const householdOf = (profiles: Profile[], owner: Profile, named: string[]) =>
+  profiles.filter((p) => p.account === owner.account && p._id !== owner._id && !named.includes(p._id) && p.sharedViewer !== "guest" && p.expiresAt === undefined);
+
+/** A profile's folder in the taste repo. Names are typed by people, so nothing but letters and digits reaches a path. */
+export function folderFor(profile: Profile, taken: string[]) {
+  const plain = profile.name.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, "-").replace(/^-|-$/g, "");
+  return plain && !taken.includes(plain) ? plain : `${plain || "profile"}-${profile._id.slice(-6)}`;
+}
+
 /** One title in `people/<name>/history.jsonl`. */
 export type HistoryLine = {
   id: string;
