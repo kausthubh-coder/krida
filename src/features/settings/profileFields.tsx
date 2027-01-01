@@ -6,7 +6,7 @@ import { api } from "../../../convex/_generated/api";
 import { useAuthed } from "../../data/session";
 import { errorMessage } from "../play";
 import { Button, cx } from "../../ui/ui";
-import { Field, inputClass } from "./settingsParts";
+import { Field, inputClass } from "../../ui/field";
 
 const HUES: { hue: number; name: string }[] = [
   { hue: 28, name: "Orange" },

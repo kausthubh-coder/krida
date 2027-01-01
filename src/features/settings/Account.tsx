@@ -11,7 +11,8 @@ import { useAuthed, useSession } from "../../data/session";
 import { Avatar, Button, Spinner } from "../../ui/ui";
 import { toast } from "../../ui/toast";
 import { errorMessage } from "../play";
-import { Field, Group, inputClass } from "./settingsParts";
+import { Field, inputClass } from "../../ui/field";
+import { Group } from "./settingsParts";
 import { PasswordForm, ProfileColour } from "./profileFields";
 
 type Editable = { _id: Id<"profiles">; name: string; hue: number; hasPin: boolean; managed?: boolean };

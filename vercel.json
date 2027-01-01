@@ -6,6 +6,11 @@
     { "source": "/relay/static/:path(.*)", "destination": "https://us-assets.i.posthog.com/static/:path" },
     { "source": "/relay/array/:path(.*)", "destination": "https://us-assets.i.posthog.com/array/:path" },
     { "source": "/relay/:path(.*)", "destination": "https://us.i.posthog.com/:path" },
+    {
+      "source": "/u/:handle",
+      "has": [{ "type": "header", "key": "user-agent", "value": ".*(?:facebookexternalhit|Facebot|WhatsApp|Twitterbot|Slackbot|Discordbot|TelegramBot|LinkedInBot|redditbot|SkypeUriPreview|Applebot|Iframely|Embedly).*" }],
+      "destination": "https://marvelous-hare-564.convex.site/u/:handle"
+    },
     { "source": "/((?!assets/|api/|relay/).*)", "destination": "/index.html" }
   ],
   "headers": [

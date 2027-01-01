@@ -1,7 +1,8 @@
 import { httpRouter } from "convex/server";
 import { httpAction } from "./_generated/server";
-import { internal } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
+import { linkPreview } from "./lib/linkPreview";
 import { createStream, playlistUrl, torboxKey } from "./lib/providers";
 
 const http = httpRouter();
@@ -52,6 +53,23 @@ http.route({
     if (!res.ok) return new Response(`Upstream ${res.status}`, { status: 502, headers: cors });
 
     return playlist(await res.text(), base);
+  }),
+});
+
+/**
+ * What a chat app shows under a link to a public profile. Those apps don't run the page's code, so vercel.json sends
+ * them here instead of to the app.
+ */
+http.route({
+  pathPrefix: "/u/",
+  method: "GET",
+  handler: httpAction(async (ctx, request) => {
+    const handle = decodeURIComponent(new URL(request.url).pathname.slice("/u/".length));
+    const page = await ctx.runQuery(api.publicProfiles.page, { handle });
+    return new Response(linkPreview(page), {
+      status: page ? 200 : 404,
+      headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=300", "x-robots-tag": "noindex, nofollow" },
+    });
   }),
 });
 

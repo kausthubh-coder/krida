@@ -1,12 +1,13 @@
 // Someone's public profile: what they've watched and how they scored it. Anyone with the link can open it. Signed in,
 // you also see your own scores beside theirs.
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { useParams } from "react-router";
+import { Link, useParams } from "react-router";
 import { useMutation } from "convex/react";
 import { useQuery } from "convex-helpers/react/cache/hooks";
-import { CheckCircleIcon, LinkIcon, LockIcon } from "@phosphor-icons/react";
+import { CheckCircleIcon, LockIcon, PencilSimpleIcon, ShareIcon } from "@phosphor-icons/react";
 import { api } from "../../../convex/_generated/api";
 import type { PageTitle } from "../../../convex/lib/publicPage";
+import type { Credits, Showcase } from "../../../convex/lib/showcase";
 import { art } from "../../data/cinemeta";
 import { useMyScores } from "../../data/mine";
 import { useSession } from "../../data/session";
@@ -19,20 +20,19 @@ import { Growing, POSTER_GRID, PosterSkeletons, ScoreBadge } from "../../ui/post
 import { Rail } from "../../ui/rail";
 import { ScoreHistogram } from "../../ui/scoreHistogram";
 import { factsOf } from "../../ui/titleFacts";
-import { Avatar, Button, ButtonLink, EmptyState, Segmented } from "../../ui/ui";
+import { Button, ButtonLink, cx, EmptyState, Segmented } from "../../ui/ui";
 import { Wordmark } from "../../ui/wordmark";
 import { CardActions, CardMenu } from "../title";
-import { copyProfileLink } from "./link";
+import { Editor } from "./Editor";
+import { Hero } from "./Hero";
 import { arrange, summarize, type Kind, type Mine, type Sort } from "./profileStats";
+import { ShareSheet } from "./ShareSheet";
 
 const KINDS: { value: Kind; label: string; one: string; many: string }[] = [
   { value: "movie", label: "Movies", one: "movie", many: "movies" },
   { value: "show", label: "Shows", one: "show", many: "shows" },
   { value: "anime", label: "Anime", one: "anime", many: "anime" },
 ];
-// A nine or a ten is what Krida calls loving a title (convex/lib/ratings.ts).
-const LOVED = 9;
-const MAX_FAVOURITES = 30;
 /** Posters a row shows before it scrolls, on the widest screens. */
 const FIRST_SCREEN = 8;
 
@@ -81,47 +81,36 @@ function ProfileView({ handle, own = false, signedIn = false, mine }: { handle: 
         />
       </main>
     );
-  if (!page?.titles) return <ProfileSkeleton />;
-  return <Loaded handle={handle} name={page.name} hue={page.hue} titles={page.titles} own={own} signedIn={signedIn} mine={mine} />;
+  if (!page?.titles || !page.showcase) return <ProfileSkeleton />;
+  return <Loaded handle={handle} name={page.name} hue={page.hue} titles={page.titles} picks={page.showcase} credits={page.credits} own={own} signedIn={signedIn} mine={mine} />;
 }
 
-function Loaded({ handle, name, hue, titles, own, signedIn, mine }: {
-  handle: string; name: string; hue: number; titles: PageTitle[]; own: boolean; signedIn: boolean; mine?: Mine;
+function Loaded({ handle, name, hue, titles, picks, credits, own, signedIn, mine }: {
+  handle: string; name: string; hue: number; titles: PageTitle[]; picks: Showcase; credits?: Credits; own: boolean; signedIn: boolean; mine?: Mine;
 }) {
+  const [open, setOpen] = useState<"share" | "edit">();
   const stats = useMemo(() => summarize(titles, mine), [titles, mine]);
-  const favourites = useMemo(() => arrange(titles, "all", "score").filter((t) => (t.score ?? 0) >= LOVED).slice(0, MAX_FAVOURITES), [titles]);
+  const byId = useMemo(() => new Map(titles.map((t) => [t.id, t])), [titles]);
+  const pick = (ids: string[]) => ids.flatMap((id) => byId.get(id) ?? []);
+  const top = pick(picks.top);
+  const misses = pick(picks.misses);
   const watching = useMemo(() => titles.filter((t) => t.watching), [titles]);
-  const facts = KINDS.filter((k) => stats.counts[k.value]).map((k) => plural(stats.counts[k.value], k.one, k.many));
-  const card = (t: PageTitle, eager = false) => <TitleCard key={t.id} title={t} name={name} signedIn={signedIn} mine={mine?.(t.id)} eager={eager} />;
-  // Both rows are on screen when the page opens, so their first pictures don't wait to be scrolled to.
-  const row = (list: PageTitle[]) => list.map((t, i) => card(t, i < FIRST_SCREEN));
+  const facts = KINDS.filter((k) => stats.counts[k.value]).map((k) => plural(stats.counts[k.value], k.one, k.many)).join("\u00a0· ");
+  const lead = top[0] ?? titles[0];
+  const card = (t: PageTitle, more: Partial<CardProps> = {}) => <TitleCard key={t.id} title={t} name={name} signedIn={signedIn} mine={mine?.(t.id)} {...more} />;
 
   return (
-    <main className="flex flex-col gap-10 pb-16 md:gap-12">
-      <header className="flex flex-col gap-8 px-4 pt-20 md:px-12 md:pt-28 lg:flex-row lg:items-end lg:justify-between lg:gap-16 short:pt-16">
-        <div className="flex min-w-0 items-center gap-4 md:gap-6">
-          <Avatar name={name} hue={hue} size={88} />
-          <div className="flex min-w-0 flex-col gap-1.5">
-            <h1 className="font-display text-display font-semibold break-words md:text-hero">{name}</h1>
-            {facts.length > 0 && <p className="text-body text-fg-muted tabular-nums md:text-subhead">{facts.join("\u00a0· ")}</p>}
-            {!own && stats.both > 0 && <p className="text-body text-fg-muted">{comparison(name, stats)}</p>}
-            {own && (
-              <div className="mt-2 flex flex-wrap items-center gap-2">
-                <Button icon={<LinkIcon />} onClick={() => void copyProfileLink(handle)}>Copy link</Button>
-                <ButtonLink to="/settings/privacy" variant="ghost">Privacy settings</ButtonLink>
-              </div>
-            )}
-          </div>
-        </div>
-        {stats.scored > 0 && (
-          <div className="w-full shrink-0 lg:w-96">
-            <ScoreHistogram hist={stats.hist} height={128} label={`${name}’s scores`} />
-            <p className="mt-1 text-center text-caption text-fg-faint tabular-nums">
-              {plural(stats.scored, "score", "scores")}, {stats.average} on average
-            </p>
-          </div>
+    <main className="flex flex-col gap-12 pb-16 md:gap-16">
+      <Hero name={name} hue={hue} bio={picks.bio} facts={facts} lead={lead} credits={credits}
+        comparison={!own && stats.both > 0 ? comparison(name, stats) : undefined}
+        actions={titles.length > 0 && (
+          <>
+            <Button variant="primary" icon={<ShareIcon />} onClick={() => setOpen("share")}>Share</Button>
+            {own && <Button variant="glass" icon={<PencilSimpleIcon />} onClick={() => setOpen("edit")}>Edit page</Button>}
+          </>
         )}
-      </header>
+        top={top.length > 0 && <TopFour titles={top} signedIn={signedIn} />}
+      />
 
       {titles.length === 0 ? (
         <EmptyState
@@ -131,12 +120,54 @@ function Loaded({ handle, name, hue, titles, own, signedIn, mine }: {
         />
       ) : (
         <>
-          {favourites.length > 0 && <Rail title="Favourites">{row(favourites)}</Rail>}
-          {watching.length > 0 && <Rail title="Watching now">{row(watching)}</Rail>}
+          {picks.recommends.length > 0 && (
+            <Rail title={`${name} recommends`}>
+              {picks.recommends.flatMap(({ id, note }, i) => {
+                const t = byId.get(id);
+                return t ? [card(t, { note, eager: i < FIRST_SCREEN })] : [];
+              })}
+            </Rail>
+          )}
+          {misses.length > 0 && <Rail title={`Not for ${name}`}>{misses.map((t) => card(t, { muted: true }))}</Rail>}
+          {watching.length > 0 && <Rail title="Watching now">{watching.map((t) => card(t))}</Rail>}
+          {stats.scored > 0 && <Scores name={name} stats={stats} />}
           <Everything titles={titles} counts={stats.counts} mine={stats.both > 0 ? mine : undefined} card={card} />
         </>
       )}
+      {open === "share" && <ShareSheet handle={handle} card={{ name, bio: picks.bio, facts: facts.replaceAll("\u00a0", " "), top, lead }} onClose={() => setOpen(undefined)} />}
+      {open === "edit" && <Editor titles={titles} now={picks} onClose={() => setOpen(undefined)} />}
     </main>
+  );
+}
+
+function TopFour({ titles, signedIn }: { titles: PageTitle[]; signedIn: boolean }) {
+  return (
+    <section aria-labelledby="top-four" className="flex flex-col gap-2.5">
+      <h2 id="top-four" className="text-body font-semibold">{titles.length === 4 ? "Top four" : "Favourites"}</h2>
+      <ul className="grid grid-cols-4 gap-2 md:flex md:gap-3.5">
+        {titles.map((t) => {
+          const poster = <Art src={t.poster ?? art.poster(t.id)} titleId={t.id} alt={signedIn ? "" : t.name} fallbackTitle={t.name} eager className="aspect-2/3 w-full rounded-[10px] img-outline md:rounded-card" />;
+          return (
+            <li key={t.id} className="min-w-0 md:w-34.5">
+              {signedIn ? <Link to={`/title/${t.type}/${t.id}`} aria-label={t.name} title={t.name} className="press block rounded-card outline-offset-4">{poster}</Link> : poster}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+function Scores({ name, stats }: { name: string; stats: ReturnType<typeof summarize> }) {
+  return (
+    <section aria-labelledby="scores" className="flex flex-col gap-6 px-4 md:flex-row md:items-end md:gap-16 md:px-12">
+      <div className="shrink-0">
+        <h2 id="scores" className="text-[1.0625rem] leading-6 font-semibold tracking-[-0.01em] md:text-title">How {name} scores</h2>
+        <p className="mt-3 font-display text-hero font-semibold tabular-nums">{stats.average}</p>
+        <p className="text-body text-fg-muted">on average, from {plural(stats.scored, "score", "scores")}</p>
+      </div>
+      <div className="w-full md:max-w-xl"><ScoreHistogram hist={stats.hist} height={128} label={`${name}’s scores`} /></div>
+    </section>
   );
 }
 
@@ -183,7 +214,24 @@ function Everything({ titles, counts, mine, card }: {
   );
 }
 
-function TitleCard({ title: t, name, signedIn, mine, eager }: { title: PageTitle; name: string; signedIn: boolean; mine?: number; eager: boolean }) {
+type CardProps = {
+  title: PageTitle; name: string; signedIn: boolean; mine?: number; eager?: boolean;
+  /** Why they recommend it, in their words. */
+  note?: string;
+  /** Without its colours until it's pointed at: a title they didn't like. */
+  muted?: boolean;
+};
+
+function TitleCard({ note, muted, ...card }: CardProps) {
+  return (
+    <div className={cx("flex min-w-0 flex-col gap-1.5", muted && "[&_img]:opacity-60 [&_img]:grayscale hover:[&_img]:opacity-100 hover:[&_img]:grayscale-0")}>
+      <Card {...card} />
+      {note && <p className="text-body text-pretty break-words text-fg-muted">“{note}”</p>}
+    </div>
+  );
+}
+
+function Card({ title: t, name, signedIn, mine, eager }: Omit<CardProps, "note" | "muted">) {
   const poster = t.poster ?? art.poster(t.id);
   const badge = t.score !== undefined && <ScoreBadge score={t.score} whose={`${name}’s score`} />;
   const facts = factsOf(t);
@@ -214,15 +262,13 @@ function TitleCard({ title: t, name, signedIn, mine, eager }: { title: PageTitle
 /** The page's shape while it loads, or while its first copy is being built. */
 function ProfileSkeleton() {
   return (
-    <main className="flex flex-col gap-12 px-4 pt-20 pb-16 md:px-12 md:pt-28" aria-busy>
-      <div className="flex items-center gap-4 md:gap-6">
-        <div className="skeleton size-22 shrink-0 rounded-full" />
-        <div className="flex flex-1 flex-col gap-3">
-          <div className="skeleton h-9 w-56 max-w-full rounded-full md:h-12" />
-          <div className="skeleton h-5 w-44 max-w-full rounded-full" />
-        </div>
+    <main className="flex flex-col gap-12 pb-16 md:gap-16" aria-busy>
+      <div className="-mt-(--inset-top) flex min-h-[88dvh] flex-col justify-end gap-4 px-4 pb-6 md:px-12 md:pb-12">
+        <div className="skeleton h-16 w-72 max-w-full rounded-card md:h-28 md:w-[32rem]" />
+        <div className="skeleton h-5 w-56 max-w-full rounded-full" />
+        <div className="skeleton mt-2 h-10 w-28 rounded-full" />
       </div>
-      <PosterSkeletons />
+      <div className="px-4 md:px-12"><PosterSkeletons /></div>
       <span role="status" className="sr-only">Loading…</span>
     </main>
   );

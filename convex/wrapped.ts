@@ -440,8 +440,13 @@ export function assemble(tracked: TrackedRow[], progress: ProgressRow[], rest: R
 async function gatherFacts(ctx: ActionCtx, titles: StatTitle[]) {
   const wanted = titles.filter(watchedEnough)
     .sort((a, b) => (b.score !== undefined ? 1 : 0) - (a.score !== undefined ? 1 : 0) || (b.lastWatchedAt ?? 0) - (a.lastWatchedAt ?? 0));
+  return factsOfTitles(ctx, wanted);
+}
+
+/** The facts of these titles, looking up the first of those nobody has asked about yet. */
+export async function factsOfTitles(ctx: ActionCtx, wanted: Pick<StatTitle, "id" | "type">[]) {
   const facts = new Map<string, Facts>();
-  const missing: StatTitle[] = [];
+  const missing: Pick<StatTitle, "id" | "type">[] = [];
   for (let i = 0; i < wanted.length; i += 100) {
     const batch = wanted.slice(i, i + 100);
     const found = await ctx.runQuery(internal.wrapped.factsFor, { ids: batch.map((t) => t.id) });

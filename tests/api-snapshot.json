@@ -2266,6 +2266,96 @@
       }
     }
   },
+  "publicProfiles:setShowcase": {
+    "kind": "mutation",
+    "args": {
+      "token": {
+        "fieldType": {
+          "type": "string"
+        },
+        "optional": false
+      },
+      "bio": {
+        "fieldType": {
+          "type": "union",
+          "value": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "optional": true
+      },
+      "top": {
+        "fieldType": {
+          "type": "union",
+          "value": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "array",
+              "value": {
+                "type": "string"
+              }
+            }
+          ]
+        },
+        "optional": true
+      },
+      "recommends": {
+        "fieldType": {
+          "type": "union",
+          "value": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "array",
+              "value": {
+                "type": "object",
+                "value": {
+                  "id": {
+                    "fieldType": {
+                      "type": "string"
+                    },
+                    "optional": false
+                  },
+                  "note": {
+                    "fieldType": {
+                      "type": "string"
+                    },
+                    "optional": true
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "optional": true
+      },
+      "misses": {
+        "fieldType": {
+          "type": "union",
+          "value": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "array",
+              "value": {
+                "type": "string"
+              }
+            }
+          ]
+        },
+        "optional": true
+      }
+    }
+  },
   "publicProfiles:visit": {
     "kind": "mutation",
     "args": {

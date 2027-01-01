@@ -746,6 +746,7 @@ async function removeProfile(ctx: MutationCtx, id: Id<"profiles">) {
     ...(await ctx.db.query("unwatched").withIndex("by_title", (q) => q.eq("profileId", id)).collect()),
     ...(await ctx.db.query("aiPicks").withIndex("by_profile", (q) => q.eq("profileId", id)).collect()),
     ...(await ctx.db.query("interests").withIndex("by_at", (q) => q.eq("profileId", id)).collect()),
+    ...(await ctx.db.query("showcases").withIndex("by_profile", (q) => q.eq("profileId", id)).collect()),
     ...(await ctx.db.query("publicPages").withIndex("by_profile", (q) => q.eq("profileId", id)).collect()),
     ...(await ctx.db.query("jobs").withIndex("by_name", (q) => q.eq("name", publicPageJob(id))).collect()),
     ...(await ctx.db.query("roomMembers").withIndex("by_profile", (q) => q.eq("profileId", id)).collect()),

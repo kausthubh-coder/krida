@@ -6,7 +6,11 @@ import { internalMutation, mutation } from "./functions";
 import { profileFromToken, requireProfile } from "./lib/auth";
 import { feedbackRowOf, listRowOf, progressRowOf, simklRowOf, viewingRowOf } from "./lib/libraryViews";
 import { handleFrom, pageTitles, pageTitleValidator, publicPageJob } from "./lib/publicPage";
+import {
+  BIO_MAX, creditsFrom, creditsValidator, likedTitles, NOTE_MAX, PICKS_MAX, recommendValidator, showcase, showcaseValidator, TOP_MAX,
+} from "./lib/showcase";
 import { unwatchedFor } from "./lib/unwatched";
+import { factsOfTitles } from "./wrapped";
 
 /*
  * Public profiles: a page at /u/<handle> that anyone with the link can open, signed in or not. Off until its owner
@@ -18,6 +22,8 @@ const MINUTE = 60_000;
 // Building a copy reads the whole history. People with an account (the owner looking at their new score) wait less.
 const REBUILD_SIGNED_IN = 2 * MINUTE;
 const REBUILD_ANYONE = 60 * MINUTE;
+// The credits come from the newest of what they liked; past this many, one more changes nothing.
+const MAX_LIKED = 300;
 
 async function publicByHandle(ctx: QueryCtx, handle: string) {
   const profile = await ctx.db.query("profiles").withIndex("by_handle", (q) => q.eq("handle", handle)).first();
@@ -26,6 +32,8 @@ async function publicByHandle(ctx: QueryCtx, handle: string) {
 
 const pageOf = (ctx: QueryCtx, id: Id<"profiles">) =>
   ctx.db.query("publicPages").withIndex("by_profile", (q) => q.eq("profileId", id)).first();
+const choicesOf = (ctx: QueryCtx, id: Id<"profiles">) =>
+  ctx.db.query("showcases").withIndex("by_profile", (q) => q.eq("profileId", id)).first();
 const jobOf = (ctx: QueryCtx, id: Id<"profiles">) =>
   ctx.db.query("jobs").withIndex("by_name", (q) => q.eq("name", publicPageJob(id))).first();
 
@@ -36,11 +44,17 @@ export const page = query({
     name: v.string(), hue: v.number(),
     // Missing until the first copy is built, a second or two after the page is turned on.
     titles: v.optional(v.array(pageTitleValidator)),
+    showcase: v.optional(showcaseValidator),
+    credits: v.optional(creditsValidator),
   })),
   handler: async (ctx, { handle }) => {
     const profile = await publicByHandle(ctx, handle);
     if (!profile) return null;
-    return { name: profile.name, hue: profile.hue, titles: (await pageOf(ctx, profile._id))?.titles };
+    const stored = await pageOf(ctx, profile._id);
+    return {
+      name: profile.name, hue: profile.hue, titles: stored?.titles, credits: stored?.credits,
+      showcase: stored ? showcase(stored.titles, await choicesOf(ctx, profile._id) ?? undefined) : undefined,
+    };
   },
 });
 
@@ -102,6 +116,38 @@ export const setPublic = mutation({
   },
 });
 
+const trimmed = (text: string | undefined, max: number) => text?.replace(/\s+/g, " ").trim().slice(0, max).trim() || undefined;
+
+/** Changes what the page leads with. A part left out stays as it is; null hands it back to be filled in from scores. */
+export const setShowcase = mutation({
+  args: {
+    token: v.string(),
+    bio: v.optional(v.union(v.null(), v.string())),
+    top: v.optional(v.union(v.null(), v.array(v.string()))),
+    recommends: v.optional(v.union(v.null(), v.array(recommendValidator))),
+    misses: v.optional(v.union(v.null(), v.array(v.string()))),
+  },
+  returns: v.null(),
+  handler: async (ctx, { token, bio, top, recommends, misses }) => {
+    const me = await requireProfile(ctx, token);
+    if (!me.isPublic) throw new ConvexError({ code: "FORBIDDEN", message: "Turn on your public profile first." });
+    const ids = (list: string[], max: number) => [...new Set(list)].slice(0, max);
+    const patch = {
+      ...(bio !== undefined && { bio: trimmed(bio ?? undefined, BIO_MAX) }),
+      ...(top !== undefined && { top: top ? ids(top, TOP_MAX) : undefined }),
+      ...(recommends !== undefined && {
+        recommends: recommends?.filter((r, i) => recommends.findIndex((o) => o.id === r.id) === i).slice(0, PICKS_MAX)
+          .map((r) => ({ id: r.id, note: trimmed(r.note, NOTE_MAX) })),
+      }),
+      ...(misses !== undefined && { misses: misses ? ids(misses, PICKS_MAX) : undefined }),
+    };
+    const row = await choicesOf(ctx, me._id);
+    if (row) await ctx.db.patch(row._id, patch);
+    else await ctx.db.insert("showcases", { profileId: me._id, ...patch });
+    return null;
+  },
+});
+
 const pageArgs = { profileId: v.id("profiles"), cursor: v.union(v.string(), v.null()) };
 
 export const trackedPage = internalQuery({
@@ -159,20 +205,22 @@ export const build = internalAction({
     const own = await ctx.runQuery(internal.publicProfiles.ownRows, { profileId });
     const tracked = await all((cursor) => ctx.runQuery(internal.publicProfiles.trackedPage, { profileId, cursor }));
     const plays = await all((cursor) => ctx.runQuery(internal.publicProfiles.playsPage, { profileId, cursor }));
-    await ctx.runMutation(internal.publicProfiles.save, { profileId, titles: pageTitles(tracked, own, plays) });
+    const titles = pageTitles(tracked, own, plays);
+    const liked = likedTitles(titles).slice(0, MAX_LIKED);
+    await ctx.runMutation(internal.publicProfiles.save, { profileId, titles, credits: creditsFrom(liked, await factsOfTitles(ctx, liked)) });
     return null;
   },
 });
 
 export const save = internalMutation({
-  args: { profileId: v.id("profiles"), titles: v.array(pageTitleValidator) },
+  args: { profileId: v.id("profiles"), titles: v.array(pageTitleValidator), credits: creditsValidator },
   returns: v.null(),
-  handler: async (ctx, { profileId, titles }) => {
+  handler: async (ctx, { profileId, titles, credits }) => {
     // Turned off, or the profile deleted, while it was being built.
     if (!(await ctx.db.get(profileId))?.isPublic) return null;
     const stored = await pageOf(ctx, profileId);
-    if (stored) await ctx.db.patch(stored._id, { titles });
-    else await ctx.db.insert("publicPages", { profileId, titles });
+    if (stored) await ctx.db.patch(stored._id, { titles, credits });
+    else await ctx.db.insert("publicPages", { profileId, titles, credits });
     const job = await jobOf(ctx, profileId);
     if (job) await ctx.db.patch(job._id, { jobId: undefined });
     return null;

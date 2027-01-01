@@ -6,7 +6,8 @@ import { Button, ButtonLink } from "../../ui/ui";
 import { toast } from "../../ui/toast";
 import { errorMessage } from "../play";
 import { copyProfileLink, profileLink } from "../profile";
-import { inputClass, Switch } from "./settingsParts";
+import { inputClass } from "../../ui/field";
+import { Switch } from "./settingsParts";
 
 export function PublicPage() {
   const { token, me } = useAuthed();

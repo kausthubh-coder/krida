@@ -5,6 +5,8 @@ import { api, internal } from "../convex/_generated/api";
 import schema from "../convex/schema";
 import { sha256 } from "../convex/lib/auth";
 import { handleFrom, pageTitles } from "../convex/lib/publicPage";
+import { linkPreview } from "../convex/lib/linkPreview";
+import { creditsFrom, showcase } from "../convex/lib/showcase";
 import { arrange, summarize } from "../src/features/profile/profileStats";
 
 const modules = import.meta.glob(["../convex/**/*.ts", "../convex/**/*.js", "!../convex/**/*.d.ts"]);
@@ -17,8 +19,13 @@ const item = (n: number) => ({ id: `tt100000${n}`, type: "movie" as const, name:
 beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(now);
+  // The credits look titles up in Cinemeta; here it knows none.
+  vi.stubGlobal("fetch", async () => new Response(null, { status: 404 }));
 });
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
 
 async function fixture() {
   const t = convexTest(schema, modules);
@@ -46,7 +53,10 @@ describe("a public profile", () => {
 
     expect(await t.mutation(api.publicProfiles.setPublic, { token: "sahir", on: true })).toBe("sahir");
     await settle();
-    expect(await page()).toEqual({ name: "Sahir", hue: 60, titles: [{ id: "tt1000001", type: "movie", name: "Film 1", score: 9 }] });
+    expect(await page()).toEqual({
+      name: "Sahir", hue: 60, titles: [{ id: "tt1000001", type: "movie", name: "Film 1", score: 9 }],
+      showcase: { top: ["tt1000001"], recommends: [], misses: [] }, credits: { genres: [], cast: [], directors: [] },
+    });
 
     await t.mutation(api.publicProfiles.setPublic, { token: "sahir", on: false });
     expect(await page()).toBeNull();
@@ -90,6 +100,41 @@ describe("a public profile", () => {
     expect((await t.query(api.profiles.me, { token: "sahir" }))?.handle).toBe("sahir");
   });
 
+  test("its owner's choices show at once, stay through off and on, and null hands a part back", async () => {
+    const { t, settle, page } = await fixture();
+    for (const [n, rating] of [[1, 9], [2, 10], [3, 3]] as const) await t.mutation(api.ratings.save, { token: "sahir", item: item(n), rating });
+    await expect(t.mutation(api.publicProfiles.setShowcase, { token: "sahir", bio: "Hi" })).rejects.toThrow("Turn on your public profile first.");
+    await t.mutation(api.publicProfiles.setPublic, { token: "sahir", on: true });
+    await settle();
+    await t.mutation(api.publicProfiles.setShowcase, {
+      token: "sahir", bio: `  One\n line ${"x".repeat(200)}`, top: ["tt1000001", "tt1000001", "tt404"], recommends: [{ id: "tt1000002", note: " Go in blind. " }],
+    });
+    const chosen = { bio: `One line ${"x".repeat(111)}`, top: ["tt1000001"], recommends: [{ id: "tt1000002", note: "Go in blind." }], misses: ["tt1000003"] };
+    expect((await page())?.showcase).toEqual(chosen);
+
+    await t.mutation(api.publicProfiles.setPublic, { token: "sahir", on: false });
+    await t.mutation(api.publicProfiles.setPublic, { token: "sahir", on: true });
+    await settle();
+    expect((await page())?.showcase).toEqual(chosen);
+
+    await t.mutation(api.publicProfiles.setShowcase, { token: "sahir", bio: null, top: null, recommends: null });
+    expect((await page())?.showcase).toEqual({ top: ["tt1000002", "tt1000001"], recommends: [], misses: ["tt1000003"] });
+  });
+
+  test("a chat app gets a preview of a public page and nothing of one that's off", async () => {
+    const { t, settle } = await fixture();
+    await t.mutation(api.ratings.save, { token: "sahir", item: item(1), rating: 9 });
+    expect((await t.fetch("/u/sahir")).status).toBe(404);
+    await t.mutation(api.publicProfiles.setPublic, { token: "sahir", on: true });
+    await settle();
+    const res = await t.fetch("/u/sahir");
+    expect(res.status).toBe(200);
+    const html = await res.text();
+    expect(html).toContain('<meta property="og:title" content="Sahir on Krida">');
+    expect(html).toContain('<meta property="og:description" content="Favourites: Film 1">');
+    expect(html).toContain('<meta property="og:image" content="https://images.metahub.space/background/medium/tt1000001/img">');
+  });
+
   test("isn't offered to shared viewers", async () => {
     const { t } = await fixture();
     await expect(t.mutation(api.publicProfiles.setPublic, { token: "guest", on: true })).rejects.toThrow("Only a personal profile can have a public page.");
@@ -128,10 +173,11 @@ describe("a public profile", () => {
       for (const p of await ctx.db.query("profiles").collect()) if (p.order === 1) await ctx.db.delete(p._id);
     });
     await t.mutation(api.publicProfiles.setPublic, { token: "sahir", on: true });
+    await t.mutation(api.publicProfiles.setShowcase, { token: "sahir", bio: "Hi" });
     await settle();
     await t.mutation(internal.profiles.remove, { name: "Sahir", confirmProd: true });
     expect(await page()).toBeNull();
-    expect(await t.run(async (ctx) => [await ctx.db.query("publicPages").collect(), await ctx.db.query("jobs").collect()])).toEqual([[], []]);
+    expect(await t.run(async (ctx) => [await ctx.db.query("publicPages").collect(), await ctx.db.query("showcases").collect(), await ctx.db.query("jobs").collect()])).toEqual([[], [], []]);
   });
 });
 
@@ -161,6 +207,37 @@ describe("what a page shows", () => {
 
   test("links are made from names", () => {
     expect(["Kausthubh N.", "Zoë", "  ", "साहिर"].map(handleFrom)).toEqual(["kausthubh-n", "zoe", "profile", "profile"]);
+  });
+});
+
+describe("what a page leads with", () => {
+  const scored = (id: string, score?: number, name = id) => ({ id, type: "movie" as const, name, score });
+  const titles = [scored("a", 8), scored("b", 10), scored("c", 9), scored("d", 10), scored("e", 8), scored("f", 4), scored("g", 1), scored("h"), scored("i", 5)];
+
+  test("fills itself in: the best four, the rest worth recommending, and what scored low", () => {
+    expect(showcase(titles)).toEqual({ top: ["b", "d", "c", "a"], recommends: [{ id: "e" }], misses: ["g", "f"] });
+    expect(showcase(titles, { top: ["h"] }).recommends.map((r) => r.id)).toEqual(["b", "d", "c", "a", "e"]);
+  });
+
+  test("a chosen title that left the page, as a private play makes it, leaves here too", () => {
+    const chosen = { top: ["b", "secret"], recommends: [{ id: "secret", note: "Shh" }, { id: "h" }], misses: ["secret"] };
+    expect(showcase(titles, chosen)).toEqual({ top: ["b"], recommends: [{ id: "h" }], misses: [] });
+  });
+
+  test("credits name who keeps turning up, counting a series once", () => {
+    const liked = [scored("1", 9, "Dune"), scored("2", 9, "Arrival"), scored("3", 9, "Show Season 1"), scored("4", 9, "Show Season 2"), scored("5", 9, "Heat")];
+    const facts = new Map([
+      ["1", { genres: ["Sci-Fi"], cast: ["Zendaya"], director: ["Villeneuve"] }], ["2", { genres: ["Sci-Fi"], cast: ["Amy Adams"], director: ["Villeneuve"] }],
+      ["3", { genres: ["Sci-Fi"], cast: ["Lead"], director: [] }], ["4", { genres: ["Sci-Fi"], cast: ["Lead"], director: [] }], ["5", { genres: ["Crime"], cast: ["Zendaya"], director: ["Mann"] }],
+    ]);
+    expect(creditsFrom(liked, facts)).toEqual({ genres: ["Sci-Fi"], cast: ["Zendaya"], directors: ["Villeneuve"] });
+  });
+
+  test("a preview can't be broken out of by a name or a line", () => {
+    const html = linkPreview({ name: '"><script>', showcase: { bio: "<b>'&", top: [], recommends: [], misses: [] } });
+    expect(html).not.toContain("<script>");
+    expect(html).toContain('content="&quot;&gt;&lt;script&gt; on Krida"');
+    expect(html).toContain('content="&lt;b&gt;&#39;&amp;"');
   });
 });
 

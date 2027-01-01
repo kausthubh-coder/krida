@@ -8,7 +8,7 @@ import { deviceLabel, deviceToken, rememberDevice } from "../../data/device";
 import { useSession } from "../../data/session";
 import { Button, IconButton, Spinner } from "../../ui/ui";
 import { errorMessage } from "../play";
-import { Field, inputClass } from "./settingsParts";
+import { Field, inputClass } from "../../ui/field";
 
 export function AccountAccess({ onDevice, onPhone }: { onDevice: (device: string) => void; onPhone: () => void }) {
   const { pathname, hash } = useLocation();
