@@ -195,6 +195,18 @@ describe("what a page shows", () => {
     expect(pageTitles(simkl, own, plays).map((t) => t.id)).toEqual(["tt8"]);
   });
 
+  test("a private play hides the anime's other seasons, which carry no id in common", () => {
+    const named = (id: string, name: string, more = {}) => entry(id, { name, ...more });
+    const simkl = [
+      named("kitsu:1", "Black Clover", { imdb: "tt1" }), named("kitsu:2", "Black Clover"), named("kitsu:3", "Black Clover: Season 2"),
+      named("kitsu:4", "Blackout"), named("tt5", "Black Clover Diaries"), named("kitsu:6", "Umaru-chan"), named("kitsu:7", "Umaru-chan R"),
+    ];
+    const named1 = play("tt1", { private: true });
+    const plays = [{ ...named1, media: { ...named1.media, name: "BLACK CLOVER" } }, play("kitsu:7", { private: true })];
+    const feedback = [{ id: "kitsu:8", value: "love" as const, rating: 10, type: "series" as const, name: "Black Clover Season 3", at: 3 }];
+    expect(pageTitles(simkl, { ...own, feedback }, plays).map((t) => t.id)).toEqual(["kitsu:4", "tt5"]);
+  });
+
   test("a scored show with no status is there; a dropped one only with its score", () => {
     const feedback = [{ id: "tt1", value: "up" as const, rating: 7, type: "series" as const, name: "Scored", at: 3 }];
     const simkl = [entry("tt2", { status: "dropped", rating: 2, lastWatchedAt: 2 }), entry("tt3", { status: "dropped", lastWatchedAt: 1 })];

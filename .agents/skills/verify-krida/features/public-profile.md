@@ -22,7 +22,7 @@ default. The handle comes from the name and stays the same after a rename or tur
 - As the other profile: "You gave it N" under posters, how often you agree, and the "Where you differ" sort.
 - Nothing watched: a short top with the name, "Nothing watched yet" on the first screen, no Share or Edit page.
 - Off, or a wrong handle: "This profile isn't public".
-- A title with any private play is missing from the page, also when Simkl has it.
+- A title with any private play is missing from the page, also when Simkl has it, and so are an anime's other seasons.
 
 ## Driving it with Playwright
 
