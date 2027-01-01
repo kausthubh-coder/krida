@@ -19,6 +19,7 @@ import type * as downloads from "../downloads.js";
 import type * as engine from "../engine.js";
 import type * as functions from "../functions.js";
 import type * as http from "../http.js";
+import type * as interests from "../interests.js";
 import type * as invites from "../invites.js";
 import type * as lib_accounts from "../lib/accounts.js";
 import type * as lib_aiPicks from "../lib/aiPicks.js";
@@ -83,6 +84,7 @@ declare const fullApi: ApiFromModules<{
   engine: typeof engine;
   functions: typeof functions;
   http: typeof http;
+  interests: typeof interests;
   invites: typeof invites;
   "lib/accounts": typeof lib_accounts;
   "lib/aiPicks": typeof lib_aiPicks;

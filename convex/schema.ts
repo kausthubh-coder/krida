@@ -282,6 +282,17 @@ export default defineSchema({
   }).index("by_profile", ["profileId", "order"]),
 
   // Claude's lists for a profile (scripts/picks), laid over the algorithm's Top picks and "For you and…" rows.
+  // What a profile in a household looked for (interests.ts): one row per title page opened or search made.
+  interests: defineTable({
+    profileId: v.id("profiles"),
+    kind: v.union(v.literal("opened"), v.literal("searched")),
+    // The title's id, or the search in lower case.
+    key: v.string(),
+    name: v.string(),
+    type: v.optional(v.union(v.literal("movie"), v.literal("series"))),
+    times: v.number(),
+    at: v.number(),
+  }).index("by_key", ["profileId", "kind", "key"]).index("by_at", ["profileId", "at"]),
   aiPicks: defineTable({
     profileId: v.id("profiles"),
     picks: v.array(recItemValidator),

@@ -542,6 +542,59 @@
       }
     }
   },
+  "interests:note": {
+    "kind": "mutation",
+    "args": {
+      "token": {
+        "fieldType": {
+          "type": "string"
+        },
+        "optional": false
+      },
+      "opened": {
+        "fieldType": {
+          "type": "object",
+          "value": {
+            "id": {
+              "fieldType": {
+                "type": "string"
+              },
+              "optional": false
+            },
+            "type": {
+              "fieldType": {
+                "type": "union",
+                "value": [
+                  {
+                    "type": "literal",
+                    "value": "movie"
+                  },
+                  {
+                    "type": "literal",
+                    "value": "series"
+                  }
+                ]
+              },
+              "optional": false
+            },
+            "name": {
+              "fieldType": {
+                "type": "string"
+              },
+              "optional": false
+            }
+          }
+        },
+        "optional": true
+      },
+      "searched": {
+        "fieldType": {
+          "type": "string"
+        },
+        "optional": true
+      }
+    }
+  },
   "invites:forRoom": {
     "kind": "query",
     "args": {

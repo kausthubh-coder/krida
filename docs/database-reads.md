@@ -28,6 +28,8 @@ written rows, so:
   owner's files, a few hundred at most; nothing subscribes to it.
 - Playback writes progress at most once a minute and sends it every 30 s (`final` saves on pause, hide and exit keep
   the exact spot).
+- `interests.note` reads a row or two and writes one when an account's other profile opens a title or searches, and
+  nothing for going back within 10 minutes. Nothing subscribes to it.
 - Simkl syncs skip unchanged entries and unchanged picks aren't rewritten.
 - Every `useQuery` goes through convex-helpers' query cache (kept 3 minutes after unmount); cards prefetch their
   title page on hover, and the dock's places their first queries (`src/data/prefetch.ts`).

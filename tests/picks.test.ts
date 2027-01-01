@@ -4,7 +4,7 @@ import { api, internal } from "../convex/_generated/api";
 import { sha256 } from "../convex/lib/auth";
 import schema from "../convex/schema";
 import { findById } from "../scripts/picks/find";
-import { folderFor, historyFor, historyLines, householdOf, outcomeOf, type HistoryLine, type Profile, type Tables } from "../scripts/picks/people";
+import { folderFor, historyFor, historyLines, householdOf, interestLines, outcomeOf, usesPrivatePlays, type HistoryLine, type Interest, type Profile, type Tables } from "../scripts/picks/people";
 import { validate, type Facts, type Pick } from "../scripts/picks/validate";
 import { tasteOf } from "../shared/taste";
 
@@ -63,6 +63,38 @@ describe("what the taste repo holds", () => {
   test("a private play still counts as seen, so it can't be picked", () => {
     const taste = tasteOf(historyFor({ ...empty, progress: [play("ttprivate", { private: true })] }, "a"), NOW);
     expect(taste.exclude).toEqual(["ttprivate"]);
+  });
+});
+
+describe("a shared viewer, which is private from the start", () => {
+  const family = { _id: "a", name: "Changal", account: "home", sharedViewer: "family" as const };
+  const plays = [play("ttprivate", { private: true })];
+
+  test("its plays reach its own list", () => {
+    expect(historyLines({ ...empty, progress: plays }, "a", usesPrivatePlays(family))).toEqual([
+      { id: "ttprivate", name: "ttprivate", type: "movie", plays: { finished: false, watched: 0.5 }, last: "2026-11-01" },
+    ]);
+  });
+
+  test("a person who turned Private mode on still keeps those plays out", () => {
+    expect(historyLines({ ...empty, progress: plays }, "a", usesPrivatePlays({ _id: "a", name: "Mum", account: "home" }))).toEqual([]);
+  });
+});
+
+describe("what someone looked for", () => {
+  const row = (over: Partial<Interest>): Interest => ({ profileId: "a", kind: "opened", key: "tt9", name: "Dune", type: "movie", times: 1, at: NOW, ...over });
+
+  test("lists searches and opened titles newest first, without other people's or what's already in the history", () => {
+    const lines: HistoryLine[] = [{ id: "kitsu:1", imdb: "tt1", name: "Frieren", type: "series" }];
+    expect(interestLines([
+      row({ at: NOW - 3 * 86_400_000, times: 4 }),
+      row({ kind: "searched", key: "telugu comedy", name: "telugu comedy", type: undefined }),
+      row({ key: "tt1", name: "Frieren" }),
+      row({ key: "tt8", profileId: "b" }),
+    ], "a", lines)).toEqual([
+      { searched: "telugu comedy", times: 1, last: "2026-11-01" },
+      { opened: "Dune", id: "tt9", type: "movie", times: 4, last: "2026-10-29" },
+    ]);
   });
 });
 

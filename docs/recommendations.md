@@ -38,8 +38,8 @@ profile's history from the database for this.
 ## Claude's picks
 
 Top picks come from Claude for Kausthubh, Sahir and every other profile in Kausthubh's account; for the two friends
-"For you and…" does too. Guests never get a list, and a profile with fewer than 5 titles in its history keeps the
-algorithm's picks until it has more. The job `scripts/picks/run.ts` runs on the Mac mini on Mondays and Thursdays
+"For you and…" does too. Guests never get a list, and a profile with fewer than 2 titles, opened pages and searches
+between them waits until it has more. The job `scripts/picks/run.ts` runs on the Mac mini on Mondays and Thursdays
 (`box.krida-picks`, commands in `docs/ops.md`). It exports those profiles to a private repo
 (`kausthubh-coder/krida-taste`, cloned at `~/box/jobs/krida-picks/taste`), adds title facts, and asks Claude Code for
 the two friends' three lists in one conversation (`scripts/picks/prompt.md`), then for each other profile's Top picks
@@ -57,10 +57,17 @@ it follows it).
 The browser's refresher still works out the algorithm's rows. `recs.save` lays the stored lists over them
 (`convex/lib/aiPicks.ts`), dropping what the person has seen since, and Because you watched rows skip those titles.
 Under 6 titles left, or after `aiPicks.clear`, the algorithm's row shows again. Profiles in other accounts never have
-a list. To try the job on the QA app, add a profile to the first QA profile's account (a name with `-QA-`), give it 5
+a list. To try the job on the QA app, add a profile to the first QA profile's account (a name with `-QA-`), play 2
 titles and run `scripts/picks/run.ts --qa --publish`; its repo is `.artifacts/picks/taste`.
 
-Private plays never reach the repo, though they still count as seen. To see a run: `node --import
+The household's profiles rarely rate anything, so their lists also use what they looked for. The site and the Samsung app
+send each title page opened and each search to `interests.note`, which keeps one row per title or search for 90 days,
+only for an account's other profiles: never its main one, a guest or someone in private mode. The job writes them to
+`people/<name>/interests.jsonl`. The Samsung app never works out the algorithm's rows, so for someone who only watches on
+the TV these lists are the only personal picks there are.
+
+Private plays never reach the repo, though they still count as seen. The exception is the family's shared viewer
+(Changal), which is created in private mode: its plays and searches feed its own list. To see a run: `node --import
 ./scripts/picks/resolve.mjs scripts/picks/compare.ts --lists <lists.json>` prints the numbers, and with `--head` and
 `--out` it builds the side-by-side page.
 

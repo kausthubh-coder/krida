@@ -80,6 +80,7 @@ sealed partial class App
         await current;
         if (Page != Screen.Keyboard || signing || current != SearchReady || Current == null ||
             query != entry.Trim() || searchError != null) return;
+        if (query != "") Note(new { searched = query });
         Page = Screen.Browse;
         suggestion = -1;
         top = false;

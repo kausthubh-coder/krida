@@ -6,6 +6,7 @@ import type { Bubble } from "bubli/engine";
 import { useReadyTiming } from "../../data/telemetry";
 import { MagnifyingGlassIcon, XIcon } from "@phosphor-icons/react";
 import { formatTags, GENRES, looksLikeTags, parseTags, tagsTitle, type Tags } from "../../../shared/tags";
+import { useNoteSearched } from "../../data/interests";
 import { addRecent, clearRecent, useRecentSearches } from "./recentSearches";
 import { useBlurOnLeave } from "../../ui/keyboard";
 import { Button, cx, EmptyState, IconButton, Segmented } from "../../ui/ui";
@@ -72,6 +73,7 @@ export function SearchPage() {
   useEffect(() => {
     if (query && answered) addRecent(query);
   }, [query, answered]);
+  useNoteSearched(answered ? query : "");
 
   /** Tiles, chips and the Movies/Shows switch rewrite the query, so typing and tapping are one system. */
   const setQuery = (q: string) => {

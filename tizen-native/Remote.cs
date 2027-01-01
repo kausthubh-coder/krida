@@ -41,6 +41,13 @@ sealed partial class App
     bool HasNext => episodeIndex + 1 < episodes.Length;
     Timeline Time => player.Time;
 
+    /// What this profile looked for, which its picks learn from. Nothing waits for it, and nothing shows if it fails.
+    async void Note(object what)
+    {
+        try { await api.Write("interests:note", what); }
+        catch (Exception) { /* Only a missing hint. */ }
+    }
+
     /// Opens a title's page at once from what the card already knows. Its history, score and
     /// episodes fill in behind it; Play waits for them only when it needs them.
     async Task OpenTitle(JToken item, bool play)
@@ -62,6 +69,7 @@ sealed partial class App
         Page = Screen.Title;
         titleLoading = true;
         titleReady = LoadTitle(title, titleRequest.Token);
+        Note(new { opened = new { id = Api.Id(title), type = (string)title["type"], name = (string)title["name"] } });
         // Carrying on where you stopped needs nothing more than the card.
         if (play) await Play(null, !midway);
     }

@@ -23,8 +23,17 @@ export type Tables = {
 
 export type Profile = { _id: string; name: string; account?: string; sharedViewer?: "family" | "guest"; expiresAt?: number };
 
-// With fewer titles than this there's no taste to read, and Home's "Make Krida yours" is the better thing to show.
-export const MIN_HISTORY = 5;
+// Titles, opened pages and searches together. One could be a slip of the remote; with two there's something to go on.
+export const MIN_SIGNALS = 2;
+
+/**
+ * The family's shared viewer is created in private mode so friends don't see what it plays, and nobody chose that to
+ * hide it from its own picks. On anyone else's profile a private play was a choice, and stays out of the taste repo.
+ */
+export const usesPrivatePlays = (profile: Profile) => profile.sharedViewer === "family";
+
+/** A row of Convex's `interests`: a title page opened or a search made (convex/interests.ts). */
+export type Interest = { profileId: string; kind: "opened" | "searched"; key: string; name: string; type?: Kind; times: number; at: number };
 
 /** The other profiles in `owner`'s account that get lists of their own. Guests never: theirs is nobody's taste. */
 export const householdOf = (profiles: Profile[], owner: Profile, named: string[]) =>
@@ -78,8 +87,17 @@ export function historyFor(tables: Tables, profileId: string): History {
   };
 }
 
-/** Every title in a person's history, one line each, newest first. Titles played only in private mode are left out. */
-export function historyLines(tables: Tables, profileId: string): HistoryLine[] {
+/** `people/<name>/interests.jsonl`, newest first: what someone searched for, and opened without it being in their history. */
+export function interestLines(interests: Interest[], profileId: string, history: HistoryLine[]) {
+  const known = new Set(history.flatMap((l) => (l.imdb ? [l.id, l.imdb] : [l.id])));
+  return own(interests, profileId)
+    .filter((i) => i.kind === "searched" || !known.has(i.key))
+    .sort((a, b) => b.at - a.at)
+    .map((i) => ({ ...(i.kind === "searched" ? { searched: i.name } : { opened: i.name, id: i.key, type: i.type }), times: i.times, last: day(i.at) }));
+}
+
+/** Every title in a person's history, one line each, newest first. Titles played only in private mode are left out, unless `withPrivate`. */
+export function historyLines(tables: Tables, profileId: string, withPrivate = false): HistoryLine[] {
   const unwatched = new Map(own(tables.unwatched, profileId).map((u) => [u.id, u.at]));
   const kept = (id: string, at: number | undefined) => !hiddenBy(unwatched, id, at);
   const tracked = own(tables.tracked, profileId);
@@ -117,7 +135,7 @@ export function historyLines(tables: Tables, profileId: string): HistoryLine[] {
   }
   const plays = new Map<string, { at: number; finished: boolean; watched: number; name: string; type: Kind }>();
   for (const p of own(tables.progress, profileId)) {
-    if (p.private || !kept(p.media.imdbId, p.updatedAt)) continue;
+    if ((p.private && !withPrivate) || !kept(p.media.imdbId, p.updatedAt)) continue;
     const id = canonical(p.media.imdbId);
     const seen = plays.get(id);
     const watched = Math.min(1, p.position / Math.max(1, p.duration));

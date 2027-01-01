@@ -742,6 +742,8 @@ async function removeProfile(ctx: MutationCtx, id: Id<"profiles">) {
     ...(await ctx.db.query("wrapped").withIndex("by_profile", (q) => q.eq("profileId", id)).collect()),
     ...(await ctx.db.query("aiWrapped").withIndex("by_profile", (q) => q.eq("profileId", id)).collect()),
     ...(await ctx.db.query("unwatched").withIndex("by_title", (q) => q.eq("profileId", id)).collect()),
+    ...(await ctx.db.query("aiPicks").withIndex("by_profile", (q) => q.eq("profileId", id)).collect()),
+    ...(await ctx.db.query("interests").withIndex("by_at", (q) => q.eq("profileId", id)).collect()),
     ...(await ctx.db.query("roomMembers").withIndex("by_profile", (q) => q.eq("profileId", id)).collect()),
   ];
   for (const doc of owned) await ctx.db.delete(doc._id);

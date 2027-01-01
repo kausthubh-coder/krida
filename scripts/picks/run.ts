@@ -19,7 +19,7 @@ import { tasteOf } from "../../shared/taste.ts";
 import { assertQaProfile, qaSession } from "../lib/qa.ts";
 import { findById } from "./find.ts";
 import { askClaude, MAIN_CHECKOUT, readTable, runFunction } from "./job.ts";
-import { folderFor, historyFor, historyLines, householdOf, MIN_HISTORY, outcomeOf, type Profile, type Tables } from "./people.ts";
+import { folderFor, historyFor, historyLines, householdOf, interestLines, MIN_SIGNALS, outcomeOf, usesPrivatePlays, type Interest, type Profile, type Tables } from "./people.ts";
 import { validate, type Facts, type Pick } from "./validate.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -295,16 +295,24 @@ async function run() {
     if (!profile) throw new Error(`No profile named ${name}`);
     return profile;
   };
-  const personOf = (p: Profile, slug: string): Person => ({ name: p.name, slug, id: p._id, lines: historyLines(tables, p._id), taste: tasteOf(historyFor(tables, p._id), now) });
+  const personOf = (p: Profile, slug: string): Person => ({ name: p.name, slug, id: p._id, lines: historyLines(tables, p._id, usesPrivatePlays(p)), taste: tasteOf(historyFor(tables, p._id), now) });
   const pair = prod ? PEOPLE.map(named) : [];
   const owner = pair[0] ?? named(qaSession().profiles[0]!.name);
   const friends = pair.map((p) => personOf(p, p.name.toLowerCase()));
+  const interests = readTable<Interest>("interests", prod);
   const household: Person[] = [];
   for (const p of householdOf(profiles, owner, pair.map((f) => f._id))) {
-    if (!prod) assertQaProfile(p.name);
+    // The shared viewer has a fixed name; anyone else on the QA app has to be a QA profile.
+    if (!prod && !p.sharedViewer) assertQaProfile(p.name);
     const person = personOf(p, folderFor(p, [...friends, ...household].map((x) => x.slug)));
-    if (person.lines.length < MIN_HISTORY) say(`${p.name}: ${person.lines.length} titles in history, too few for Claude; Home keeps the algorithm's picks`);
-    else household.push(person);
+    const looked = interestLines(interests, p._id, person.lines);
+    say(`${p.name}: ${person.lines.length} titles in history, ${looked.length} searches and opened titles`);
+    if (person.lines.length + looked.length < MIN_SIGNALS) {
+      say(`${p.name}: too little for Claude; Home stays as it is`);
+      continue;
+    }
+    write(`people/${person.slug}/interests.jsonl`, looked.length ? jsonl(looked) : "");
+    household.push(person);
   }
   const people = [...friends, ...household];
   for (const p of people) {

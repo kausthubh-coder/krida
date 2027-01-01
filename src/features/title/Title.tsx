@@ -11,6 +11,7 @@ import {
 } from "@phosphor-icons/react";
 import { api } from "../../../convex/_generated/api";
 import { useAuthed } from "../../data/session";
+import { useNoteOpened } from "../../data/interests";
 import { useReadyTiming } from "../../data/telemetry";
 import { art, getMeta, useAsync, type Meta } from "../../data/cinemeta";
 import { useAnimeFill } from "./animeFill";
@@ -118,6 +119,7 @@ function TitleView({ meta, filling }: { meta: Meta; filling: boolean }) {
   const { token } = useAuthed();
   const play = usePlay();
   const progress = useQuery(api.progress.forTitle, { token, imdbId: meta.id });
+  useNoteOpened(meta);
   const [sourcesFor, setSourcesFor] = useState<Media | null>(null);
   const [starting, setStarting] = useState(false);
   const party = useParty();
