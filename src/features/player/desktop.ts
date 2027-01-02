@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import { useAction } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
+import { keyframeIndex, type KeyframeIndex } from "../../data/api";
 import { desktopApp, type DesktopApp } from "../../data/desktop";
 import { cropOf, LIT_LEVEL, look, NOTHING_SEEN, type Finding, type FrameLight } from "./bars";
 import type { Fit } from "./touch";
@@ -512,6 +513,26 @@ export function useMpvVideo() {
   return video;
 }
 
+/** Resuming goes back at most this far to a keyframe; a file with longer gaps starts at the exact second. */
+const SNAP_BACK_S = 12;
+
+/**
+ * How long a start waits for the file's keyframe index, about as long as its link takes. The last visit to the film
+ * left it in the browser's cache; without it, the film starts at the exact second.
+ */
+const INDEX_WAIT_MS = 400;
+const sleep = (ms: number) => new Promise<null>((resolve) => setTimeout(() => resolve(null), ms));
+
+/**
+ * Where to start a film so its first picture is a keyframe: the last one at or before `t`. mpv opens at an exact second
+ * by fetching and decoding everything since the keyframe before it, which is seconds of waiting at 15 Mbps and up.
+ * A hundredth past it, because the index is in whole milliseconds and mpv would take one just after for the one before.
+ */
+export function keyframeStart(index: KeyframeIndex | null, t: number) {
+  const at = index?.points.findLast(([ms]) => ms / 1000 <= t);
+  return at && t - at[0] / 1000 <= SNAP_BACK_S ? (at[0] + 10) / 1000 : t;
+}
+
 /** A link that fails again this soon after the last reload is given up on: the file itself won't play. */
 const RELOAD_GAP_MS = 60_000;
 
@@ -526,7 +547,9 @@ export function useDesktopStream({
   token,
   audio,
   title,
+  size,
   startAt,
+  startFrom,
   setFatal,
 }: {
   video: MpvVideo | null;
@@ -534,7 +557,11 @@ export function useDesktopStream({
   token: string;
   audio: number;
   title: string;
+  /** The file's size, which its keyframe index is kept under. */
+  size?: number;
   startAt: () => number;
+  /** Moves the room's start to a keyframe just before it; false once the room is playing. Only alone in the room. */
+  startFrom?: (t: number) => boolean;
   setFatal: (error: string | null) => void;
 }) {
   const fileLink = useAction(api.desktop.fileLink);
@@ -551,11 +578,17 @@ export function useDesktopStream({
     let lastLoad = 0;
     setFatal(null);
     document.documentElement.dataset.desktopVideo = "";
-    const play = async (start: number) => {
+    const play = async (from: number) => {
       lastLoad = Date.now();
-      const url = await fileLink({ token, streamId });
+      const wanted = startFrom && size && from > 1;
+      const [url, index] = await Promise.all([
+        fileLink({ token, streamId }),
+        wanted ? Promise.race([keyframeIndex(size).catch(() => null), sleep(INDEX_WAIT_MS)]) : null,
+      ]);
       if (!alive) return;
       if (!url) return setFatal("This stream isn’t available anymore.");
+      const near = keyframeStart(index, from);
+      const start = startFrom?.(near) ? near : from;
       await video.load(url, { start, aid: audioRef.current + 1, title: titleRef.current, film: streamId });
     };
     const fail = () => alive && setFatal("The stream stopped loading.");

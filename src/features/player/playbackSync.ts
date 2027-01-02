@@ -100,8 +100,16 @@ export function useRoomSync({
 
   /** Now, on the server's clock, which the room's anchors are stamped with. */
   const serverNow = useCallback(() => Date.now() + offset.current, []);
+  // Where the picture starts when that's the keyframe just before the room's position (useDesktopStream), until the
+  // room moves on from the state it was loaded for.
+  const start = useRef<{ seq: number; position: number } | null>(null);
+  const startFrom = useCallback((position: number) => {
+    if (pb.current.playing) return false;
+    start.current = { seq: pb.current.seq, position };
+    return true;
+  }, []);
   const expected = useCallback((p: Playback = pb.current) => {
-    if (!p.playing) return p.position;
+    if (!p.playing) return start.current?.seq === p.seq ? start.current.position : p.position;
     return p.position + (serverNow() - p.anchorAt) / 1000;
   }, [serverNow]);
 
@@ -219,5 +227,5 @@ export function useRoomSync({
     if (!video.paused) send("rate", true, video.currentTime);
   }, [video, enabled, rate, send]);
 
-  return { expected, send, apply, serverNow };
+  return { expected, startFrom, send, apply, serverNow };
 }
