@@ -1,3 +1,4 @@
+import { waitUntil } from "@vercel/functions";
 import { env } from "../shared/env.js";
 import { genreNames, mapLimit, tmdb, tmdbImage, yearOf, type TmdbItem, type TmdbType } from "../shared/tmdb.js";
 import { cached, DAY, HOUR, inMemory, keep, peek } from "./cache.js";
@@ -231,7 +232,27 @@ function posterFor(item: CatalogItem) {
  * catalog had none.
  */
 export function shownRows(): Promise<ShownRow[]> {
-  return inMemory("shown", 15 * 60, buildShown);
+  return inMemory("shown", 15 * 60, async () => {
+    const kept = await peek<{ rows: ShownRow[]; at: number }>(SHOWN_KEY);
+    if (!kept) return await refreshShown();
+    // Hours old at most, for whoever opens Home now: built again once they have their answer.
+    if (Date.now() - kept.at > SHOWN_FRESH_MS) waitUntil(refreshShown().catch(() => {}));
+    return kept.rows;
+  });
+}
+
+/**
+ * Home's rows as last put together, kept whole. Putting them together reads every title's ratings from the runtime
+ * cache one by one, 500 to 750 reads, which took most of the 4 s a visit waited whenever the CDN had dropped its copy.
+ */
+const SHOWN_KEY = "shown-rows";
+const SHOWN_FRESH_MS = 30 * 60_000;
+
+async function refreshShown() {
+  const rows = await buildShown();
+  // Nothing found (every source down) isn't kept.
+  if (rows.length) await keep(SHOWN_KEY, { rows, at: Date.now() }, 7 * DAY);
+  return rows;
 }
 
 async function buildShown(): Promise<ShownRow[]> {
