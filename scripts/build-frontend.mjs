@@ -17,7 +17,7 @@ const env = {
   VITE_KRIDA_TELEMETRY: process.env.VERCEL_ENV ?? "",
 };
 for (const [file, args] of [
-  ["node_modules/typescript/bin/tsc", ["-b"]],
+  ["node_modules/@typescript/native/bin/tsc", ["-b"]],
   ["node_modules/vite/bin/vite.js", ["build"]],
 ]) {
   const result = spawnSync(process.execPath, [file, ...args], { stdio: "inherit", env });

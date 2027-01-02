@@ -102,6 +102,7 @@ rerun it if you're unsure.
   person sees differs. Report: `.artifacts/regress/report.html`. `-- --base <ref>` compares with another commit.
 - Test one file: `npx vitest run tests/simkl.test.ts`. All tests: `npm test`.
 - Typecheck and lint: `npm run typecheck` (all four tsconfigs) and `npm run lint` (oxlint with a warning cap).
+  `tsc` is TypeScript 7 (`@typescript/native`). `typescript` stays at 6 for `scripts/split.ts`, which uses its API.
 - Full check: `npm run check`. It runs the same steps as CI (`npm ci`, then `check:ci`: build, typecheck, lint,
   tests). It reinstalls dependencies and is slow. Run it before you merge.
 - Git Bash: set `MSYS_NO_PATHCONV=1` when passing `/title/...` paths. `npx convex logs` never exits; give it a timeout.
