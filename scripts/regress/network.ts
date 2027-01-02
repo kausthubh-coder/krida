@@ -18,6 +18,8 @@ export class Network {
   private inFlight = 0;
   readonly recorded: string[] = [];
   readonly missing: string[] = [];
+  /** Requests answered from the store since the last clear: what a walk saw of the outside world. */
+  readonly answered = new Set<string>();
 
   private dir: string;
   private offline: boolean;
@@ -33,6 +35,13 @@ export class Network {
     const meta = join(dir, "meta.json");
     if (!existsSync(meta)) writeFileSync(meta, `${JSON.stringify({ recordedAt: Date.now() })}\n`);
     this.recordedAt = (JSON.parse(readFileSync(meta, "utf8")) as { recordedAt: number }).recordedAt;
+  }
+
+  /** A hash of the stored answer to a request, or undefined when the store has none. */
+  contentHash(key: string): string | undefined {
+    const entry = this.index[key];
+    if (!entry) return undefined;
+    return createHash("sha1").update(`${entry.status} ${entry.contentType}\n`).update(readFileSync(join(this.dir, "bodies", entry.file))).digest("hex");
   }
 
   get busy() {
@@ -74,6 +83,7 @@ export class Network {
         this.index[key] = entry;
         this.recorded.push(key);
       }
+      this.answered.add(key);
       await route.fulfill({
         status: entry.status,
         contentType: entry.contentType,

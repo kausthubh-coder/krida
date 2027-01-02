@@ -115,12 +115,16 @@ needs the app it touches. Both run against the QA app on the Mac mini.
 ```sh
 npm run regress                    # base = HEAD, so it checks your uncommitted change
 npm run regress -- --base main     # or any commit with the same package-lock.json
+npm run regress -- --fresh-base    # walk the base again instead of reusing today's walk of it
 ```
 
 - It checks out the base under `.artifacts/regress/base-tree`, runs each side on its own fresh local backend with the
   same seed, and walks the steps in `scripts/regress/walk.ts`: profile gate, sign-in, Home, three title pages, Search,
   every Library collection, the filter, Settings, saving and rating a title, the player (paused at 0:30, the sources
   sheet, the intro skipping itself), Home on a phone and a party in two browsers.
+- The base commit's walk is kept for the day in the main checkout's `.artifacts/regress/base-walks/` and shared by every
+  worktree, so a rerun walks only your working tree. It's walked again when the commit, the gate's scripts, the browser
+  or an outside response changed. If a step fails that your change can't touch, rerun with `--fresh-base`.
 - Outside data (`/api`, artwork, Cinemeta) comes from `.artifacts/regress/network/`. A response it hasn't seen is
   fetched once: `/api` GETs from the live site's public endpoints, other GETs from where they point. `--offline`
   refuses anything new. Trailers and every POST are refused the same way on both sides.
@@ -129,9 +133,10 @@ npm run regress -- --base main     # or any commit with the same package-lock.js
 - What never counts as a change: Convex ids, clock times like `6:44 PM`, and the pixels inside an image showing the
   same file in the same box on both sides (blue in the difference image; Chrome sometimes paints a big backdrop late).
   Pages see the time the store was recorded (`.artifacts/regress/network/meta.json`), so "Updated 1 h ago" holds.
-  Delete `.artifacts/regress/network/` to record fresh data; both sides of the next run then share the new store.
+  A new worktree starts with a copy of the main checkout's store. Delete `.artifacts/regress/network/` there to record
+  fresh data; both sides of the next run then share the new store.
 - A change you meant to make shows up as CHANGED. Check the report shows only that, and say so when you report.
-- Takes about 5 to 10 minutes. It removes the base worktree and both backends when it ends, pass or fail.
+- Takes about 5 to 10 minutes, about half that when the base walk is reused. It removes the base worktree and both backends when it ends, pass or fail.
 - When you add a screen or a feature, add a step to `walk.ts` so the gate covers it.
 
 ## Cleanup
