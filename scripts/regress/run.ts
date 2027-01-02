@@ -56,7 +56,7 @@ async function run(side: "base" | "next", tree: string, network: Network, provid
   console.log(`\n${side === "base" ? `Base ${baseSha.slice(0, 8)}` : "This working tree"}: starting a local backend`);
   const backend = await startLocalBackend(tree, join(out, side, "backend"));
   try {
-    setBackendEnv(tree, join(out, side, "backend"), providers.env);
+    await setBackendEnv(join(out, side, "backend"), providers.env);
     const profiles = await seed(backend.url, backend.adminKey, false, existsSync(join(tree, "convex/accounts.ts")));
     const port = await freePort();
     const vite = start(process.execPath, [join(repo, "scripts/regress/vite-server.ts")], {

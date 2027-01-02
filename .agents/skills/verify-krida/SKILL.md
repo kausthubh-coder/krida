@@ -33,7 +33,8 @@ npm run qa -- down      # stops both processes by PID and deletes the backend's 
   stored in `.qa/session.json`. It is local-only, not a secret.
 - Vite hot-reloads your edits. Backend edits in `convex/` need `down` then `up` (the local backend loads functions
   once; seeding takes about a minute).
-- Only one QA app or regress run at a time: both use the local backend's ports 3210 and 3211.
+- Each checkout runs one QA app, and a regress run can go beside it: every local backend picks free ports, so
+  other worktrees' QA apps don't get in the way.
 - `/api` (catalog rows, search, title ratings) needs `TMDB_API_KEY` and `MDBLIST_API_KEY` in `.env.local`. Doctor warns
   when they're missing; then those parts load empty in the QA app. `npm run regress` doesn't need them.
 - Play works: stand-ins for AIOStreams, TorBox and IntroDB (`scripts/regress/providers.ts`) give every title three
