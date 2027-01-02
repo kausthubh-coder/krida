@@ -32,8 +32,19 @@ function remember(key: string, y: number) {
   }
 }
 
+/**
+ * The history entry a place is kept under. Every page opened by loading it (a typed or pasted link, a reload of the
+ * first page) has the key "default", so those are kept by address: otherwise a title opened that way would restore
+ * the place Home had.
+ */
+export function scrollKey({ key, pathname, search }: { key: string; pathname: string; search: string }) {
+  return key === "default" ? `default ${pathname}${search}` : key;
+}
+
 export function useScrollMemory() {
-  const { key, pathname, search } = useLocation();
+  const location = useLocation();
+  const { pathname, search } = location;
+  const key = scrollKey(location);
   const type = useNavigationType();
   const page = useRef<string | null>(null);
 

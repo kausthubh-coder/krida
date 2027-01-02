@@ -70,6 +70,7 @@ export function Sheet({
     return () => cancelAnimationFrame(frame);
   }, [mounted, open]);
 
+  const pressedOutside = useRef(false);
   const drag = useDragToClose(ref, onClose, variant === "side");
   if (!mounted) return null;
 
@@ -87,8 +88,11 @@ export function Sheet({
         e.preventDefault();
         onClose();
       }}
+      // Selecting text in a field and letting go outside clicks what the two share, the dialog itself: only a press that
+      // began out there closes it.
+      onPointerDown={(e) => (pressedOutside.current = e.target === ref.current)}
       onClick={(e) => {
-        if (e.target === ref.current) onClose();
+        if (e.target === ref.current && pressedOutside.current) onClose();
       }}
       className={cx(
         // The dialog only places it; the bubble inside is the panel, with room around it for its rim to swing.

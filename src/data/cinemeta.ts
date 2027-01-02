@@ -69,6 +69,14 @@ const RETRY_AFTER_MS = [700, 2000];
 // A request that hangs this long is given up on, so the page doesn't wait on a skeleton forever.
 const TIMEOUT_MS = 15_000;
 
+const ENTITIES: Record<string, string> = { amp: "&", apos: "'", quot: '"', lt: "<", gt: ">" };
+const ESCAPED = /&(?:(amp|apos|quot|lt|gt)|#(\d{1,6})|#x([\da-f]{1,5}));/gi;
+
+/** Cinemeta sends some names and descriptions HTML-escaped: "Dylan O&apos;Brien" shows as that, and finds nobody. */
+const unescaped = (text: string) =>
+  text.replace(ESCAPED, (_, name?: string, decimal?: string, hex?: string) =>
+    name ? ENTITIES[name.toLowerCase()] : String.fromCodePoint(decimal ? Number(decimal) : parseInt(hex!, 16)));
+
 async function getJson<T>(url: string): Promise<T> {
   const started = Date.now();
   const failures: string[] = [];
@@ -77,7 +85,7 @@ async function getJson<T>(url: string): Promise<T> {
       error instanceof Error ? error : new Error(String(error)),
     );
     if (res instanceof Response && res.ok) {
-      const body = (await res.json()) as T;
+      const body = JSON.parse(await res.text(), (_, value: unknown) => (typeof value === "string" ? unescaped(value) : value)) as T;
       track("meta_call", { host: new URL(url).host, ms: Date.now() - started, tries: attempt + 1 });
       if (failures.length) logProblem("meta", `Loaded on try ${attempt + 1}: ${url}`, { failures, ms: Date.now() - started });
       return body;

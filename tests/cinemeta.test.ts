@@ -60,3 +60,10 @@ describe("loading a title's details from Cinemeta", () => {
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 });
+
+test("names Cinemeta escaped read as they're written", async () => {
+  cinemeta(json({ meta: { ...dorothy.meta, id: "tt8036976", name: "Send Help", cast: ["Rachel McAdams", "Dylan O&apos;Brien"], description: "Lock &amp; key, &#39;80s &quot;style&quot; &#x26; AT&T; R&B" } }));
+  const { meta } = (await load("movie", "tt8036976")) as { meta: { cast: string[]; description: string } };
+  expect(meta.cast).toEqual(["Rachel McAdams", "Dylan O'Brien"]);
+  expect(meta.description).toBe(`Lock & key, '80s "style" & AT&T; R&B`);
+});
