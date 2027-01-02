@@ -89,15 +89,17 @@ and start another fresh session for QR pairing. Check playback and remote keys o
 A change to the player, `src/data/desktop.ts`, `src/ui/android.ts` or anything under `desktop/` or `android/` also
 needs the app it touches. Both run against the QA app on the Mac mini.
 
-- **Krida for Android**: the `krida-pixel-9-pro` emulator, a debug APK pointed at the QA app, then
-  `node scripts/e2e-android.ts emulator-5584`. Steps and setup: `android/README.md`, "On the QA app".
+- **Krida for Android**: a copy of the shared Pixel 9 Pro emulator from `export KRIDA_EMULATOR=$(emu get --who
+  krida/<branch>)` (it waits its turn), a debug APK pointed at the QA app, then
+  `node scripts/e2e-android.ts $KRIDA_EMULATOR`, then `emu done $KRIDA_EMULATOR`. Steps and setup: `android/README.md`,
+  "On the QA app".
 - **Krida for Mac** (the Windows app's Mac build): `cd desktop && npx tauri build --debug --bundles app`, then start
   `src-tauri/target/debug/bundle/macos/Krida.app/Contents/MacOS/krida` with `KRIDA_URL=<QA app URL>/watch/<room>`
   and `KRIDA_SILENT=1`. No script can drive its page (no CDP in WKWebView). Drive it with computer use: Codex, run
   from a folder under `~/box/jobs/` with `codex exec --dangerously-bypass-approvals-and-sandbox "<task>" < /dev/null`
   (without `< /dev/null` it waits on stdin forever). Read mpv's state from its socket. `docs/desktop.md`, "Krida for
   Mac", has the commands.
-- **Updates**: `node scripts/e2e-android-update.ts emulator-5584` (an older APK updates to a newer one through the
+- **Updates**: `node scripts/e2e-android-update.ts $KRIDA_EMULATOR` (an older APK updates to a newer one through the
   real install prompts) and `node scripts/e2e-desktop-mac-update.ts` (a Mac test app replaces itself and reopens).
   Run the one for the app you touched whenever its updater, its version or `scripts/release.ts` changes.
 - **Krida for Windows** itself (`scripts/e2e-desktop.ts`, its installer) runs only on the Windows laptop.
