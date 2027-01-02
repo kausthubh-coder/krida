@@ -131,3 +131,19 @@ export function checks(page?: Page) {
     },
   };
 }
+
+/**
+ * For a one-off look at the app: a locator that isn't there gives up after 10 seconds instead of Playwright's 30, and
+ * the script then prints what the page did show, so the next try has the right name. Call it once signed in. Scripts
+ * kept in the repo set their own waits.
+ */
+export function probe(page: Page) {
+  page.setDefaultTimeout(10_000);
+  page.setDefaultNavigationTimeout(60_000);
+  process.once("uncaughtException", (error) => {
+    console.error(error);
+    void page.locator("body").ariaSnapshot({ timeout: 5_000 })
+      .then((shown) => console.error(`\nOn ${page.url()} at that moment:\n${shown}`), () => {})
+      .finally(() => process.exit(1));
+  });
+}

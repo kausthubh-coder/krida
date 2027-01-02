@@ -48,16 +48,19 @@ else Playwright's Chromium (a cloud VM's, headless). Helpers in `scripts/lib/qa.
 
 ```ts
 import { launchBrowser } from "./lib/browser.ts";            // from scripts/
-import { checks, qaSession, signIn } from "./lib/qa.ts";
+import { checks, probe, qaSession, signIn } from "./lib/qa.ts";
 
 const s = qaSession();                                       // URL and profiles from `npm run qa -- up`
 const browser = await launchBrowser();
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 const { check, finish } = checks(page);                      // fails the script on a failed check or a page error
 await signIn(page, s.url, s.profiles[0]);                    // refuses non-local URLs and non-QA profiles
+probe(page);                                                 // one-off scripts only: a wrong locator fails in 10 s, not 30, and prints the page
 ```
 
-Run a script like this with `node scripts/<name>.ts`. Stable handles, from the app's accessible names:
+Run a script like this with `node scripts/<name>.ts`. To wait for one that runs in the background, use your harness's
+own notice that it ended, or `while kill -0 <pid>`. `pgrep -f <name>` also matches the same script in other worktrees, so
+a loop on it can outlast your run. Stable handles, from the app's accessible names:
 
 - Sign in with the QA email and password from the session, then press the profile button. The `Krida home` link appears.
 - Settings → Account lists profiles and devices. Switch profile keeps the account on this device. Sign out forgets it.
