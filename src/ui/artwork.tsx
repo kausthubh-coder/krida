@@ -96,6 +96,9 @@ export function TitleArt({
 }) {
   const src = artUrls.logo(imdbId) ?? logo;
   const [failed, setFailed] = useState(false);
+  // The logo's size isn't known until it arrives. Until then the heading is see-through, and `data-sizing` lets a line
+  // above it wait too, so nothing on screen moves when it takes its height.
+  const [loaded, setLoaded] = useState<string>();
   if (failed || !src)
     return (
       <Heading
@@ -111,10 +114,15 @@ export function TitleArt({
       </Heading>
     );
   return (
-    <Heading className="m-0">
+    <Heading className={cx("m-0", loaded !== src && "opacity-0")} data-sizing={loaded !== src || undefined}>
       <img
+        // One the browser already has is there before the first paint.
+        ref={(img) => {
+          if (img?.complete && img.naturalWidth) setLoaded(src);
+        }}
         src={src}
         alt={name}
+        onLoad={() => setLoaded(src)}
         onError={() => setFailed(true)}
         className={cx(
           "w-auto object-contain object-left drop-shadow-[0_2px_12px_oklch(0_0_0/0.5)]",
