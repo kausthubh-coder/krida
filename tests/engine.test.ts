@@ -139,6 +139,20 @@ describe("prepared streams", () => {
     expect((await room(t, roomId))?.streamId).toBe(streamId);
   });
 
+  test("are ready before IntroDB answers, and keep the skip times it sends", async () => {
+    const { t, roomId } = await fixture("eng");
+    const streamId = await t.run(async (ctx) => await ctx.db.insert("streams", streamFor("eng|")));
+    let statusWhenAsked: string | undefined;
+    vi.stubGlobal("fetch", async (input: string | URL) => {
+      if (!String(input).includes("/segments?")) return new Response("{}", { status: 500 });
+      statusWhenAsked = (await room(t, roomId))?.status;
+      return Response.json({ intro: { start_sec: 2, end_sec: 12 } });
+    });
+    await t.action(internal.engine.prepare, { roomId, jobId: 1, startAt: 0 });
+    expect(statusWhenAsked).toBe("ready");
+    expect((await t.run(async (ctx) => await ctx.db.get(streamId)))?.intro).toEqual({ start: 2, end: 12, source: "introdb" });
+  });
+
   test("ranked for other languages, or none, are not reused", async () => {
     const { t, roomId } = await fixture("jpn");
     await t.run(async (ctx) => {

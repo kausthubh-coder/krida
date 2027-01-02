@@ -220,6 +220,39 @@ export async function removeTorrent(torrentId: number) {
   });
 }
 
+/** How long TorBox gets to see a torrent it has just accepted: up to 2.5 s when measured (December 2026). */
+const LISTED_WAIT_MS = 4_000;
+const LISTED_POLL_MS = 200;
+
+/** Asks about a torrent added a moment ago. TorBox can say "Item not found" at first, so that's asked again. */
+export async function onceListed<T>(ask: () => Promise<T>): Promise<T> {
+  const until = Date.now() + LISTED_WAIT_MS;
+  for (;;) {
+    try {
+      return await ask();
+    } catch (error) {
+      if (!(error instanceof SourceError) || !/not.found/i.test(error.message) || Date.now() > until) throw error;
+      await new Promise((resolve) => setTimeout(resolve, LISTED_POLL_MS));
+    }
+  }
+}
+
+/**
+ * Puts a torrent TorBox already holds on the account by its hash: its id, or undefined when TorBox doesn't take it.
+ * One it doesn't hold is refused rather than downloaded.
+ */
+async function addCached(hash: string, signal: AbortSignal): Promise<number | undefined> {
+  const form = new FormData();
+  form.set("magnet", `magnet:?xt=urn:btih:${hash}`);
+  form.set("add_only_if_cached", "true");
+  form.set("allow_zip", "false"); // A big pack zipped has no video file to play.
+  const res = await fetch(`${torboxApi()}/torrents/createtorrent`, {
+    method: "POST", headers: { authorization: `Bearer ${torboxKey()}` }, body: form, signal,
+  });
+  const body = await res.json().catch(() => null);
+  return res.ok && body?.success && body.data?.torrent_id ? Number(body.data.torrent_id) : undefined;
+}
+
 /** One torrent on the account, or undefined once TorBox no longer has it. A few hundred bytes, unlike the whole list. */
 export async function torboxTorrent(id: number): Promise<TorboxTorrent | undefined> {
   const res = await fetch(`${torboxApi()}/torrents/mylist?bypass_cache=true&id=${id}`, { headers: { authorization: `Bearer ${torboxKey()}` } });
@@ -330,7 +363,7 @@ export class SlowSource extends SourceError {
 
 /**
  * Follow the addon's playback redirects just far enough to learn which TorBox torrent and file it
- * points at. We never download the video here. `episode` picks the file out of a season pack when the addon
+ * points at, or to the file's hash, which is quicker to hand to TorBox directly. We never download the video here. `episode` picks the file out of a season pack when the addon
  * doesn't name it. Past `limitMs` it gives up with SlowSource: a service adding a file to TorBox can hold its
  * redirect for a minute (StremThru held one for 62 s while another copy of the episode answered in 2 s). It carries
  * on without us, so that copy is quick next time. `onTimed` hears how long each service took, for the failure log.
@@ -366,10 +399,11 @@ async function findTorrent(
   episode: RankContext,
   signal: AbortSignal,
   timed: <T>(host: string, run: () => Promise<T>) => Promise<T>,
-) {
+): Promise<{ torrentId: number; fileId: number; hash?: string; /** Put on TorBox just now, by its hash. */ added?: boolean }> {
   let url = source.url;
   let hash: string | undefined;
   let torrentId: number | undefined;
+  let triedHash = false;
   for (let hop = 0; hop < 8; hop++) {
     const parsed = new URL(url);
     const torrent = parsed.searchParams.get("torrent_id");
@@ -382,6 +416,12 @@ async function findTorrent(
     }
     hash ??= /\b[a-f0-9]{40}\b/i.exec(decodeURIComponent(url))?.[0]?.toLowerCase();
     if (/tb-cdn\.io$/.test(parsed.host)) break;
+    const direct = !triedHash && hashIn(url);
+    if (direct) {
+      triedHash = true;
+      const found = await timed("api.torbox.app", () => addByHash(direct, source, episode, signal));
+      if (found) return found;
+    }
     const res = await timed(parsed.host, async () => {
       const res = await fetch(url, { redirect: "manual", headers: { range: "bytes=0-0" }, signal }).catch((error) => {
         if (signal.aborted) throw error;
@@ -406,13 +446,38 @@ async function findTorrent(
     (hash && list.find((t) => t.hash?.toLowerCase() === hash)) ||
     list.find((t) => t.files?.some((f: any) => source.filename && f.short_name === source.filename));
   if (!torrent) throw new SourceError("This source didn't reach TorBox. It may not be cached.", "notCached");
-  const files: any[] = torrent.files ?? [];
+  return { torrentId: torrent.id as number, fileId: fileOf(torrent.files ?? [], source, episode), hash: torrent.hash as string };
+}
+
+/**
+ * The copy put on TorBox by the hash its addon's link names, without the addon: Comet took 1 to 2 s to do the same and
+ * then the account's whole list (8 MB, 1,000 torrents) another 2 s to read, against 0.5 to 1 s for these two calls
+ * (December 2026). Undefined when TorBox won't have it this way; the addon's link is followed then, as for MediaFusion's,
+ * whose hashes are sealed.
+ */
+async function addByHash(hash: string, source: RawSource, episode: RankContext, signal: AbortSignal) {
+  let torrent: { files?: any[] };
+  let torrentId: number | undefined;
+  try {
+    torrentId = await addCached(hash, signal);
+    if (torrentId === undefined) return undefined;
+    torrent = await onceListed(() => torbox(`/torrents/mylist?bypass_cache=true&id=${torrentId}`, signal));
+  } catch (error) {
+    if (signal.aborted) throw error;
+    return undefined;
+  }
+  if (!torrent?.files?.length) return undefined;
+  return { torrentId, fileId: fileOf(torrent.files, source, episode), hash, added: true };
+}
+
+/** The file inside a torrent that a listing is about. */
+function fileOf(files: any[], source: RawSource, episode: RankContext): number {
   const file =
     files.find((f) => source.size && f.size === source.size) ??
     files.find((f) => source.filename && f.short_name === source.filename) ??
     videoFile(files, episode);
   if (!file) throw new SourceError("Couldn't find the video file inside this torrent", "wrongFile");
-  return { torrentId: torrent.id as number, fileId: file.id as number, hash: torrent.hash as string };
+  return file.id;
 }
 
 /**
