@@ -395,6 +395,49 @@ describe("play and pause from the player", () => {
     expect((await room(roomId))?.playback.anchorAt).toBe(now + 10_000);
   });
 
+  test("what someone pressed while offline doesn't move the friend who watched on", async () => {
+    const { t, roomId, room } = await ready();
+    await t.mutation(api.rooms.control, { token: "host", roomId, playing: true, position: 0, action: "play", videoId: arrival.videoId, at: now });
+    const playing = (await room(roomId))!.playback;
+    vi.setSystemTime(now + 75_000);
+    await t.mutation(api.rooms.heartbeat, { token: "host", roomId, watching: true });
+    await t.mutation(api.rooms.control, { token: "friend", roomId, playing: false, position: 34, action: "pause", videoId: arrival.videoId, at: now + 34_000 });
+    expect((await room(roomId))?.playback).toEqual(playing);
+  });
+
+  test("a laptop waking up doesn't take the room back to where it fell asleep", async () => {
+    const { t, roomId, room, friend } = await ready();
+    await t.mutation(api.rooms.control, { token: "host", roomId, playing: true, position: 0, action: "play", videoId: arrival.videoId, at: now });
+    const playing = (await room(roomId))!.playback;
+    vi.setSystemTime(now + 45_000);
+    await t.mutation(api.rooms.heartbeat, { token: "host", roomId, watching: true });
+    const wait = (position: number) =>
+      t.mutation(api.rooms.control, { token: "friend", roomId, playing: false, position, action: "wait", videoId: arrival.videoId, at: now + 45_000 });
+    await wait(20);
+    expect((await room(roomId))?.playback).toEqual(playing);
+    // An ordinary stall is seconds behind, and still holds the room.
+    await wait(42);
+    expect((await room(roomId))?.playback).toEqual({ playing: false, position: 42, anchorAt: now + 45_000, seq: playing.seq + 1, by: friend, action: "wait" });
+  });
+
+  test("a stall everyone shares holds the room where it began", async () => {
+    const { t, roomId, room, friend } = await ready();
+    await t.mutation(api.rooms.control, { token: "host", roomId, playing: true, position: 0, action: "play", videoId: arrival.videoId, at: now });
+    vi.setSystemTime(now + 45_000);
+    await t.mutation(api.rooms.heartbeat, { token: "host", roomId, watching: true, buffering: true });
+    await t.mutation(api.rooms.control, { token: "friend", roomId, playing: false, position: 20, action: "wait", videoId: arrival.videoId, at: now + 45_000 });
+    expect((await room(roomId))?.playback).toMatchObject({ playing: false, position: 20, by: friend, action: "wait" });
+  });
+
+  test("alone, a pause from before the connection dropped still counts", async () => {
+    const { t, roomId, room } = await ready();
+    await t.mutation(api.rooms.control, { token: "host", roomId, playing: true, position: 0, action: "play", videoId: arrival.videoId, at: now });
+    // The friend's last beat is long past, so nobody else is here.
+    vi.setSystemTime(now + 75_000);
+    await t.mutation(api.rooms.control, { token: "host", roomId, playing: false, position: 34, action: "pause", videoId: arrival.videoId, at: now + 34_000 });
+    expect((await room(roomId))?.playback).toMatchObject({ playing: false, position: 34, action: "pause" });
+  });
+
   test("tabs that send neither still anchor at the server's now", async () => {
     const { t, roomId, room, host, before } = await ready();
     vi.setSystemTime(now + 10_000);
