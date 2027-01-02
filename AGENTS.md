@@ -102,8 +102,8 @@ rerun it if you're unsure.
   person sees differs. Report: `.artifacts/regress/report.html`. `-- --base <ref>` compares with another commit.
 - Test one file: `npx vitest run tests/simkl.test.ts`. All tests: `npm test`.
 - Typecheck and lint: `npm run typecheck` (all four tsconfigs) and `npm run lint` (oxlint with a warning cap).
-- Full check: `npm run check`. It runs the same steps as CI (`npm ci`, then `check:ci`: build, typecheck, lint,
-  tests). It reinstalls dependencies and is slow. Run it before you merge.
+- Full check: `npm run check`. It runs the same steps as CI (dependencies, then `check:ci`: build, typecheck,
+  lint, tests). It reinstalls only when `node_modules` doesn't match the lockfile. Run it before you merge.
 - Git Bash: set `MSYS_NO_PATHCONV=1` when passing `/title/...` paths. `npx convex logs` never exits; give it a timeout.
 - What failed for a user: `node scripts/logs.mjs --prod` (failures browsers reported, last 24 h; `--qa`, `--dev`,
   `--hours`, `--kind meta`). Start here when I report a bug I saw once. To log a new failure, call `logProblem` from

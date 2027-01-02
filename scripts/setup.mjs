@@ -1,16 +1,17 @@
 // npm run setup: makes this checkout run on its own, next to every other worktree. Safe to rerun; when nothing is
 // missing it takes seconds. In order: .env.local from the main checkout (dev values only; with none, the dev URLs and no
-// keys), npm ci when node_modules is missing or older than the lockfile, a dev port and backend ports picked from a hash of this path, this checkout's own
+// keys), dependencies when node_modules doesn't match the lockfile (lib/deps.ts), a dev port and backend ports picked from a hash of this path, this checkout's own
 // local Convex backend with two QA profiles, the .claude/skills link, then the doctor.
 //
 // State lives in .krida.local/ (ignored by git): worktree.json (ports, QA password), backend/ (the local Convex
 // deployment's code pointer and data), dev.json (what `npm run dev` started, while it runs).
 import { spawnSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
-import { copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { connect } from "node:net";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { ensureDependencies } from "./lib/deps.ts";
 
 export const root = fileURLToPath(new URL("../", import.meta.url));
 export const stateDir = join(root, ".krida.local");
@@ -143,15 +144,11 @@ export async function setup() {
     }
   }
 
-  // 2. Dependencies: npm ci when node_modules is missing or the lockfile changed after the last install.
-  const installed = join(root, "node_modules/.package-lock.json");
-  if (!existsSync(installed) || statSync(join(root, "package-lock.json")).mtimeMs > statSync(installed).mtimeMs) {
+  // 2. Dependencies: kept when they match the lockfile, else cloned from another checkout, else npm ci.
+  ensureDependencies(root, () => {
     const dev = runningDev();
-    if (dev) throw new Error(`Dependencies need npm ci, but dev is running here (PID ${dev.pid}). Run node scripts/dev.mjs stop first.`);
-    console.log("setup: npm ci");
-    const npm = spawnSync("npm ci --no-audit --no-fund", { cwd: root, stdio: "inherit", shell: true });
-    if (npm.status !== 0) throw new Error("npm ci failed");
-  }
+    if (dev) throw new Error(`Dependencies need replacing, but dev is running here (PID ${dev.pid}). Run node scripts/dev.mjs stop first.`);
+  });
 
   // 3. Ports, picked once and kept, so a running dev server never makes a rerun move them.
   let state = readState() ?? {};
